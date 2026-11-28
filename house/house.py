@@ -5,7 +5,7 @@ Every agent of the hall is a house agent from birth. The primary's engine (setup
 the app (server/src/engine.ts) are dressed by this one file, so the two can never disagree.
 
   house.py names                       the hall's assistant and the house values, one tab-separated line
-  house.py parts  [--name N --role R --browser URL --json]
+  house.py parts  [--name N --role R --browser URL --tools a,b --json]
                                        the config keys the house owns (mcp_servers, platform_toolsets,
                                        hooks, browser) as YAML, or as JSON for the server to merge
   house.py soul   --name N --role R [--description D] [--existing FILE | --full]
@@ -121,7 +121,7 @@ def merge_config(existing_text, rendered_text):
     return yaml.safe_dump(new, sort_keys=False, allow_unicode=True)
 
 
-def parts(browser=''):
+def parts(browser='', only=None):
     r = runtime_dir()
     gw = os.environ.get('BILSKIRNIR_MCP_GATEWAY') or 'http://127.0.0.1:8316'
     hook = os.environ.get('BILSKIRNIR_SESSION_HOOK') or os.path.expanduser('~/.hermes/agent-hooks/ymir-session-hook.sh')
@@ -131,6 +131,9 @@ def parts(browser=''):
     # the house's hands — Rödd's toolbox through one door, so every agent holds the hands Nanna holds
     mcp['house'] = {'command': 'python3', 'args': [os.path.join(APP, 'house', 'hands-mcp.py')], 'enabled': True}
     tools = ['web', 'terminal', 'file', 'skills', 'todo', 'cronjob', 'vision']
+    if only is not None:
+        # the agent's own list (plan 396 rank 1): it narrows the house list and never widens it
+        tools = [t for t in tools if t in only]
     out = {'mcp_servers': mcp}
     if browser:
         # only when the agent has a desk to drive: a missing tool is a loop
@@ -150,6 +153,7 @@ def main():
     ap.add_argument('--role', default='')
     ap.add_argument('--description', default='')
     ap.add_argument('--browser', default='')
+    ap.add_argument('--tools', default=None, help='parts: the toolsets this agent holds, comma-separated')
     ap.add_argument('--existing', default='')
     ap.add_argument('--full', action='store_true')
     ap.add_argument('--rendered', default='')
@@ -159,7 +163,7 @@ def main():
         n = names()
         print('\t'.join([n['name'], n['role'], n['house'], n['fleet'], n['operator']]))
     elif a.cmd == 'parts':
-        p = parts(a.browser)
+        p = parts(a.browser, None if a.tools is None else [t for t in a.tools.split(',') if t])
         if a.json:
             print(json.dumps(p))
         else:

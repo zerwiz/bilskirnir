@@ -9,7 +9,7 @@ import { createSession, destroySession, isOwnerKey, requireUser, userFromCookieH
 import { allLive, appendRow, clearConversation, emitBot, getBot, getBotRow, getRow, listBots, listRoutines, listRows, listTasks, toRoutine, updateRow } from './store.js';
 import { enqueue, interrupt, resolveApproval } from './agent/loop.js';
 import { computerState, ensureComputer, forgetBotFiles, readyScreen, refreshComputer, releaseScreen, suspendComputer } from './computer.js';
-import { assignEngine, provisionEngine, removeEngine, syncPersona } from './engine.js';
+import { assignEngine, provisionEngine, removeEngine, restartEngine, syncPersona, writeHome } from './engine.js';
 import { deleteMemory, listMemories, memoryBot } from './engine-memory.js';
 import { machine, machineId } from './machine.js';
 import { catalog, connectedToolkits, deleteConnection, disconnect, googleProfile, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
@@ -17,6 +17,7 @@ import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
 import { voiceApi } from './voice.js';
+import { AGENT_TOOLSETS, PLAIN_TOOLSETS, askedTools } from './lib/walls.js';
 import type { AvatarColor, AvatarShape, Toolkit } from './types.js';
 
 export const api = new Hono<AuthVars>();
@@ -48,6 +49,8 @@ function createBot(userId: string, b: { name: string; label?: string; descriptio
   db.prepare(
     'INSERT INTO bots(id,user_id,name,label,description,instructions,avatar_shape,avatar_color,mode,is_primary,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
   ).run(id, userId, b.name.trim().slice(0, 60) || 'New agent', b.label ?? '', b.description ?? '', b.instructions ?? '', shape, color, b.mode === 'teammate' ? 'teammate' : 'personal', b.isPrimary ? 1 : 0, now(), now());
+  // A new plain agent starts without a shell or files (plan 396 rank 1); the hall's first agent keeps the whole list.
+  if (!b.isPrimary) db.prepare('UPDATE bots SET tools=? WHERE id=?').run(JSON.stringify(PLAIN_TOOLSETS), id);
   // The first bot is the agent that already runs on the computer; the others get an engine of their own.
   if (assignEngine(id) === 'managed') provisionEngine(id);
   hub.emit(userId, { type: 'roster' });
@@ -206,9 +209,21 @@ api.patch('/bots/:id', async (c) => {
   const p = await c.req.json();
   if (p.avatarShape !== undefined && !SHAPES.includes(p.avatarShape)) return c.json({ error: `unknown character: ${String(p.avatarShape).slice(0, 40)}` }, 400);
   if (p.avatarColor !== undefined && !COLORS.includes(p.avatarColor)) return c.json({ error: `unknown colour: ${String(p.avatarColor).slice(0, 40)}` }, 400);
+  let tools: string[] | null = null;
+  if (p.tools !== undefined) {
+    if (b.engine !== 'managed') return c.json({ error: 'The first agent runs on an engine the hall does not write; its tools are set where it is set up.' }, 400);
+    tools = askedTools(p.tools);
+    if (!tools) return c.json({ error: `choose at least one of: ${AGENT_TOOLSETS.join(', ')}` }, 400);
+  }
   const cols: Record<string, string> = { name: 'name', label: 'label', description: 'description', instructions: 'instructions', avatarShape: 'avatar_shape', avatarColor: 'avatar_color', mode: 'mode', effort: 'effort', pinned: 'pinned', voice: 'voice', voiceSpeed: 'voice_speed', voiceLanguage: 'voice_language' };
   for (const [k, col] of Object.entries(cols)) {
     if (p[k] !== undefined) db.prepare(`UPDATE bots SET ${col}=?, updated_at=? WHERE id=?`).run(typeof p[k] === 'boolean' ? (p[k] ? 1 : 0) : p[k], now(), b.id);
+  }
+  if (tools && JSON.stringify(tools) !== b.tools) {
+    db.prepare('UPDATE bots SET tools=?, updated_at=? WHERE id=?').run(JSON.stringify(tools), now(), b.id);
+    // The engine reads its tool list when it starts: write the home anew and start it again.
+    await writeHome(b.id);
+    restartEngine(b.id).catch((e) => console.warn('[engine] restart failed', e?.message ?? e));
   }
   if (b.kind !== 'room') {
     if (['name', 'label', 'description'].some((k) => p[k] !== undefined)) syncPersona(b.id);

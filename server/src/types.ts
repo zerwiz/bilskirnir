@@ -25,6 +25,10 @@ export interface Bot {
   avatarColor: AvatarColor;
   mode: 'personal' | 'teammate';
   isPrimary: boolean;
+  /** The Hermes toolsets this agent holds. */
+  tools: string[];
+  /** False for the agent whose engine the hall does not write. */
+  toolsEditable: boolean;
   /** 'room' = group chat (members answer instead of the bot itself). */
   kind?: 'agent' | 'room';
   pinned: boolean;

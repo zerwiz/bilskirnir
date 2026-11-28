@@ -153,6 +153,8 @@ addColumn('bots', 'provider', 'TEXT');
 addColumn('bots', 'engine', 'TEXT');
 addColumn('bots', 'engine_port', 'INTEGER');
 addColumn('bots', 'handback_at', 'INTEGER');
+// plan 396 rank 1: the Hermes toolsets this agent holds, as a JSON list; NULL = the whole house list.
+addColumn('bots', 'tools', 'TEXT');
 addColumn('screens', 'width', 'INTEGER');
 addColumn('screens', 'height', 'INTEGER');
 

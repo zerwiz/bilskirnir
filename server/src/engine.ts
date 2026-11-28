@@ -8,6 +8,7 @@ import { displayFor } from './box.js';
 import { cdpUrlFor, screenFor } from './computer.js';
 import { db } from './db.js';
 import { env } from './env.js';
+import { storedTools } from './lib/walls.js';
 import type { EngineInfo, EngineProvider } from './types.js';
 
 /**
@@ -190,7 +191,8 @@ export async function writeHome(botId: string): Promise<{ home: string; key: str
   }
   // The house parts — soul's doors, the house hands, toolsets, browser, session hook — come from the one
   // renderer the primary agent uses too (house/house.py), so a new bot has a to-do, a brief, the well and an arm.
-  const hp = JSON.parse(house(['parts', '--json', ...(cdp ? ['--browser', cdp] : [])]));
+  const tools = storedTools(b.tools);
+  const hp = JSON.parse(house(['parts', '--json', ...(tools ? ['--tools', tools.join(',')] : []), ...(cdp ? ['--browser', cdp] : [])]));
   cfg.platform_toolsets = { ...(cfg.platform_toolsets ?? {}), api_server: [...hp.platform_toolsets.api_server, ...(display ? ['computer_use'] : [])] };
   if (hp.hooks) cfg.hooks = hp.hooks; else delete cfg.hooks;
   cfg.terminal = { ...(cfg.terminal ?? {}), cwd };

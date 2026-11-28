@@ -30,6 +30,8 @@ export function createSubagent(parentId: string, goal: string, label?: string) {
     `INSERT INTO bots(id,user_id,name,label,description,instructions,avatar_shape,avatar_color,mode,is_primary,effort,parent_bot_id,hidden,created_at,updated_at)
      VALUES (?,?,?,?,?,?,?,?,?,0,?,?,1,?,?)`,
   ).run(id, p.user_id, name, 'Subagent', `Subagent of ${p.name}`, instructions, p.avatar_shape, p.avatar_color, p.mode, p.effort, parentId, now(), now());
+  // A helper never holds more than the agent that made it (plan 396 rank 1).
+  db.prepare('UPDATE bots SET tools=? WHERE id=?').run(p.tools ?? null, id);
   return { id, name, parentName: p.name as string, userId: p.user_id as string };
 }
 

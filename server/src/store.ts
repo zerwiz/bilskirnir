@@ -2,6 +2,7 @@ import { db, now } from './db.js';
 import { hub } from './lib/hub.js';
 import type { Bot, LiveState, Row, RowBody, RowKind, Routine, Task } from './types.js';
 import { Cron } from 'croner';
+import { AGENT_TOOLSETS, storedTools } from './lib/walls.js';
 
 // ---------- bots ----------
 
@@ -25,6 +26,8 @@ export function toBot(r: any): Bot {
     avatarColor: r.avatar_color,
     mode: r.mode,
     isPrimary: !!r.is_primary,
+    tools: storedTools(r.tools) ?? [...AGENT_TOOLSETS],
+    toolsEditable: r.engine === 'managed',
     kind: r.kind === 'room' ? 'room' : 'agent',
     pinned: !!r.pinned,
     effort: r.effort,

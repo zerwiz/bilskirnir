@@ -90,6 +90,46 @@ export function BotSettingsModal() {
 type Draft = Pick<Bot, 'name' | 'label' | 'description' | 'instructions' | 'avatarShape' | 'avatarColor' | 'effort' | 'mode'>;
 const draftOf = (b: Bot): Draft => ({ name: b.name, label: b.label, description: b.description, instructions: b.instructions, avatarShape: b.avatarShape, avatarColor: b.avatarColor, effort: b.effort, mode: b.mode });
 
+const TOOL_LABELS: [string, string, string][] = [
+  ['web', 'Search and read the web', 'Looks things up and opens pages.'],
+  ['terminal', 'Run commands', 'A shell on this machine.'],
+  ['file', 'Read and write files', 'Opens and changes files on this machine.'],
+  ['skills', 'Skills', 'Uses the skills it has learned.'],
+  ['todo', 'Plan its work', 'Keeps its own list while it works.'],
+  ['cronjob', 'Schedule work', 'Sets jobs that run later.'],
+  ['vision', 'Look at images', 'Reads pictures and screenshots.'],
+];
+
+/** What this agent may do with its own hands (plan 396 rank 1). A change starts its engine again. */
+function ToolsSection({ bot }: { bot: Bot }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const flip = async (id: string, on: boolean) => {
+    setBusy(true); setError(null);
+    try {
+      const tools = on ? [...bot.tools, id] : bot.tools.filter((t) => t !== id);
+      const { bot: next } = await configApi.updateBot(bot.id, { tools });
+      useStore.setState((s) => ({ bots: s.bots.map((b) => (b.id === next.id ? next : b)) }));
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="cfg-section">
+      <div className="cfg-section__label">Tools</div>
+      {error && <div className="cfg-error" role="alert">{error}</div>}
+      {!bot.toolsEditable && <div className="cfg-field__hint">This agent’s engine is set up outside the hall, so its tools are shown here and changed there.</div>}
+      <div className="cfg-card">
+        {TOOL_LABELS.map(([id, title, sub]) => (
+          <div className="cfg-row" key={id}>
+            <div className="cfg-row__text"><div className="cfg-row__title">{title}</div><div className="cfg-row__sub">{sub}</div></div>
+            <Switch on={bot.tools.includes(id)} label={title} disabled={busy || !bot.toolsEditable || (bot.tools.length === 1 && bot.tools[0] === id)} onChange={(v) => flip(id, v)} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function GeneralTab({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(bot));
   const [picker, setPicker] = useState(false);
@@ -164,6 +204,8 @@ function GeneralTab({ bot, onClose }: { bot: Bot; onClose: () => void }) {
         <button type="button" className="cfg-btn cfg-btn--secondary" disabled={!dirty || saving} onClick={() => setDraft(draftOf(bot))}>Discard</button>
         <button type="button" className="cfg-btn cfg-btn--primary" disabled={!dirty || saving || !nameOk} onClick={save}>{saving ? 'Saving…' : 'Save changes'}</button>
       </div>
+
+      <ToolsSection bot={bot} />
 
       <section className="cfg-section">
         <div className="cfg-section__label">Conversation</div>
