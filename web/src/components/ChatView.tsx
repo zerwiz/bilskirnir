@@ -53,7 +53,7 @@ export function ChatView() {
                 { label: 'Open computer', onSelect: () => set({ viewerOpen: true, viewerMode: 'watch', viewerHint: null }) },
                 { label: 'New conversation', onSelect: () => api.fresh(bot.id).then(() => flash('Started a new conversation')).catch((e) => flash(e.message)) },
                 { label: 'Past conversations', onSelect: () => useStore.getState().setModal('conversations') },
-                { label: 'Agent settings',onSelect: () => useConfigUI.getState().openBotSettings(bot.id) },
+                { label: 'Agent settings', onSelect: () => useConfigUI.getState().openBotSettings(bot.id) },
               ]}
             />
           )}

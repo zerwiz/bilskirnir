@@ -203,7 +203,9 @@ export async function writeHome(botId: string): Promise<{ home: string; key: str
     ...hp.mcp_servers,
     // a Gimlé entry the user already set for this agent is theirs: the house's read-only one never replaces it
     ...(cfg.mcp_servers?.gimle ? { gimle: cfg.mcp_servers.gimle } : {}),
-    hq:{ url: `${env.mcpBaseUrl}/mcp/${botId}`, headers: { Authorization: `Bearer ${mcpToken(botId)}` }, timeout: 1800, connect_timeout: 30 },
+    // where this agent's house hands ask for the user's approval (house/hands_gate.py)
+    ...(hp.mcp_servers.house ? { house: { ...hp.mcp_servers.house, env: { HQ_APPROVAL_URL: `${env.mcpBaseUrl}/mcp/${botId}/approval`, HQ_APPROVAL_TOKEN: mcpToken(botId) } } } : {}),
+    hq: { url: `${env.mcpBaseUrl}/mcp/${botId}`, headers: { Authorization: `Bearer ${mcpToken(botId)}` }, timeout: 1800, connect_timeout: 30 },
   };
   writePrivate(cfgFile, YAML.stringify(cfg));
 

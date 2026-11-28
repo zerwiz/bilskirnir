@@ -160,7 +160,9 @@ def parts(browser='', only=None):
     for d in ('well', 'skuld', 'bolthorn'):
         mcp[d] = {'url': '%s/mcp/%s' % (gw, d), 'enabled': True}
     # the house's hands — Rödd's toolbox through one door, so every agent holds the hands Nanna holds
-    mcp['house'] = {'command': 'python3', 'args': [os.path.join(APP, 'house', 'hands-mcp.py')], 'enabled': True}
+    # (the long timeout: a call that changes something waits for the user's tap in the hall)
+    mcp['house'] = {'command': 'python3', 'args': [os.path.join(APP, 'house', 'hands-mcp.py')], 'enabled': True,
+                    'timeout': 1800}
     board = gimle()
     if board:
         mcp['gimle'] = board

@@ -17,7 +17,11 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hands_gate  # noqa: E402
 
 import mcp.server.stdio
 import mcp.types as types
@@ -60,9 +64,13 @@ async def list_tools() -> list[types.Tool]:
 async def call_tool(name: str, arguments: dict | None) -> list[types.TextContent]:
     if name == "house_hands_down":
         return [types.TextContent(type="text", text="The house's hands are not running here: raise Rödd (apps/rodd/start.sh).")]
+    def post(tool: str, args: dict) -> str:
+        res = _post("/tool", {"name": tool, "arguments": args})
+        return str(res.get("output", res))
+
     try:
-        res = await asyncio.to_thread(_post, "/tool", {"name": name, "arguments": arguments or {}})
-        text = str(res.get("output", res))
+        # a call that changes something waits here for the user's tap in the hall (hands_gate.py)
+        text = await asyncio.to_thread(hands_gate.run, name, arguments, post)
     except Exception as exc:
         text = f"the house's hands did not answer: {exc}"
     return [types.TextContent(type="text", text=text)]
