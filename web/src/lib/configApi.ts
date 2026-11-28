@@ -131,6 +131,9 @@ export const todosApi = { get: () => req<TodoReport>('GET', '/todos') };
 export interface Conversation { generation: number; current: boolean; messages: number; startedAt: number; lastAt: number; opening: string }
 export interface ConversationHit { generation: number; current: boolean; seq: number; role: 'user' | 'assistant'; snippet: string; at: number }
 export const conversationsApi = {
+  thinking: (botId: string, off: boolean) => req<{ ok: true; off: boolean }>('PUT', `/conversations/${botId}/thinking`, { off }),
+  exportUrl: (botId: string, generation: number) => `/api/conversations/${botId}/${generation}/export`,
+  remember: (botId: string, generation: number) => req<{ ok: true; line: string }>('POST', `/conversations/${botId}/${generation}/remember`),
   list: (botId: string) => req<{ conversations: Conversation[] }>('GET', `/conversations/${botId}`),
   search: (botId: string, q: string) => req<{ hits: ConversationHit[] }>('GET', `/conversations/${botId}/search?q=${encodeURIComponent(q)}`),
   read: (botId: string, generation: number) => req<{ generation: number; rows: import('@shared/types').Row[] }>('GET', `/conversations/${botId}/${generation}`),

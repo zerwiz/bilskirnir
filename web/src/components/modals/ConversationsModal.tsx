@@ -19,6 +19,7 @@ export function ConversationsModal() {
   const [hits, setHits] = useState<ConversationHit[] | null>(null);
   const [open, setOpen] = useState<{ generation: number; rows: Row[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => { if (bot) conversationsApi.list(bot.id).then((r) => setList(r.conversations)).catch((e) => setError(e.message)); }, [bot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -29,7 +30,7 @@ export function ConversationsModal() {
   }, [bot?.id, query]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!bot) return null;
-  const read = (generation: number) => conversationsApi.read(bot.id, generation).then(setOpen).catch((e) => setError(e.message));
+  const read = (generation: number) => { setNote(null); conversationsApi.read(bot.id, generation).then(setOpen).catch((e) => setError(e.message)); };
 
   return (
     <Modal onClose={close} className="conversations" label={`Conversations with ${bot.name}`}>
@@ -42,6 +43,11 @@ export function ConversationsModal() {
         {error && <div className="cfg-error" role="alert">{error}</div>}
         {open ? (
           <div className="conversations__read">
+            <div className="conversations__keep">
+              <a className="cfg-btn cfg-btn--secondary" href={conversationsApi.exportUrl(bot.id, open.generation)} download>Export as a file</a>
+              <button type="button" className="cfg-btn cfg-btn--secondary" onClick={() => conversationsApi.remember(bot.id, open.generation).then((r) => setNote(`Written to the well: ${r.line}`)).catch((e) => setError(e.message))}>Remember in the well</button>
+            </div>
+            {note && <div className="cfg-row__sub" role="status">{note}</div>}
             {open.rows.map((r) => r.body.type === 'message' ? (
               <div key={r.seq} className={`conversations__line is-${r.body.role}`}>
                 <div className="cfg-row__sub">{r.body.role === 'user' ? r.body.from?.name ?? 'You' : displayName(bot)} · {when(r.createdAt)}</div>

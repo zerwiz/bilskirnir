@@ -269,3 +269,6 @@
 .conversations__item { width: 100%; text-align: left; background: none; border: 0; cursor: pointer; }
 .conversations__read { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 .conversations__line.is-user { padding-left: 24px; }
+.composer__think { border: 0; background: none; cursor: pointer; padding: 4px 6px; font-size: 11px; white-space: nowrap; color: var(--color-text-tertiary); }
+.composer__think.is-off { color: var(--color-text-primary); font-weight: 600; }
+.conversations__keep { display: flex; flex-wrap: wrap; gap: 8px; }

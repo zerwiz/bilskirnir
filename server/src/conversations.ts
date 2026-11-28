@@ -10,6 +10,38 @@ export interface Hit { generation: number; current: boolean; seq: number; role: 
 
 const body = (s: string): RowBody | null => { try { return JSON.parse(s) as RowBody; } catch { return null; } };
 
+export const thinkingOff = (botId: string, generation: number): boolean =>
+  !!(db.prepare('SELECT thinking_off FROM conversation_settings WHERE bot_id=? AND generation=?').get(botId, generation) as any)?.thinking_off;
+
+export function setThinkingOff(botId: string, generation: number, off: boolean) {
+  db.prepare('INSERT INTO conversation_settings(bot_id,generation,thinking_off) VALUES (?,?,?) ON CONFLICT(bot_id,generation) DO UPDATE SET thinking_off=excluded.thinking_off')
+    .run(botId, generation, off ? 1 : 0);
+}
+
+/** The run's `reasoning` setting: off for this conversation, else the agent's effort. Hermes reads it nested. */
+export const reasoningFor = (botId: string, generation: number, effort: string | null) =>
+  (thinkingOff(botId, generation) ? { enabled: false } : { effort: effort ?? 'medium' });
+
+/** One conversation as a Markdown file: what was said, and the steps by name. Tool arguments and results stay in the hall. */
+export function exportMarkdown(agent: string, rows: Row[]): string {
+  const at = (t: number) => new Date(t).toISOString().replace('T', ' ').slice(0, 16);
+  const out = [`# Conversation with ${agent}`, '', `${at(rows[0].createdAt)} to ${at(rows[rows.length - 1].createdAt)} (UTC)`, ''];
+  for (const r of rows) {
+    const b = r.body;
+    if (b.type === 'message' && b.text.trim()) out.push(`## ${b.role === 'user' ? b.from?.name ?? 'You' : agent} · ${at(r.createdAt)}`, '', b.text.trim(), '');
+    else if (b.type === 'tool-call') out.push(`- ${b.label} (${b.status})`, '');
+    else if (b.type === 'notice' || b.type === 'event') out.push(`> ${b.text.replace(/\n/g, '\n> ')}`, '');
+    else if (b.type === 'card' && b.card === 'approval') out.push(`> Approval: ${b.title} (${b.status})`, '');
+    else if (b.type === 'card' && b.card === 'question') out.push(`> Question: ${b.question}${b.answer ? ` Answer: ${b.answer}` : ''}`, '');
+  }
+  return out.join('\n');
+}
+
+/** The one line the well is given about a conversation. */
+export function episodeLine(agent: string, c: Conversation): string {
+  return `Conversation with ${agent} in Bilskirnir on ${new Date(c.startedAt).toISOString().slice(0, 10)}, ${c.messages} messages, opened with: ${c.opening || '(no words)'}`;
+}
+
 /** Every conversation of this agent that holds anything, the latest first. */
 export function conversations(botId: string, current: number): Conversation[] {
   const groups = db.prepare(

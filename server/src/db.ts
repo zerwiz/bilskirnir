@@ -158,4 +158,12 @@ addColumn('bots', 'tools', 'TEXT');
 addColumn('screens', 'width', 'INTEGER');
 addColumn('screens', 'height', 'INTEGER');
 
+// plan 396 rank 10: what holds for one conversation only (a bot's generation).
+db.exec(`CREATE TABLE IF NOT EXISTS conversation_settings (
+  bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+  generation INTEGER NOT NULL,
+  thinking_off INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (bot_id, generation)
+)`);
+
 export const now = () => Date.now();

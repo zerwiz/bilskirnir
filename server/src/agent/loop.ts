@@ -2,6 +2,7 @@ import { db, now } from '../db.js';
 import { newId } from '../lib/ids.js';
 import { hub } from '../lib/hub.js';
 import { bellLine, ringBell } from '../lib/bell.js';
+import { reasoningFor } from '../conversations.js';
 import { appendRow, emitBot, getBotRow, getLive, getRow, setLive, updateRow } from '../store.js';
 import type { ActivityKind, MessageBody, ToolCallBody } from '../types.js';
 import { toolkitInfo } from '../composio.js';
@@ -514,7 +515,7 @@ async function runTurn(botId: string, trigger: Trigger) {
           conversation: `hq-${botId}-g${bot.generation}`,
           stream: true,
           store: true,
-          model_options: { reasoning_effort: bot.effort ?? 'medium' },
+          model_options: { reasoning: reasoningFor(botId, bot.generation, bot.effort) },
         }),
       });
       if (!res.ok || !res.body) throw new Error(await failureText(res));
@@ -630,7 +631,7 @@ async function runTurn(botId: string, trigger: Trigger) {
           ...(bot.model ? { model: bot.model } : {}), ...(bot.provider ? { provider: bot.provider } : {}),
           // Hermes reads the effort NESTED (model_options.reasoning.effort); a flat reasoning_effort was ignored, and a
           // bare run on deepseek-v4.1-flash spent 45,421 tokens reasoning over "reply: noted" (2026-11-13)
-          model_options: { reasoning: { effort: bot.effort ?? 'medium' } },
+          model_options: { reasoning: reasoningFor(botId, bot.generation, bot.effort) },
         }),
       });
       let retried = false;

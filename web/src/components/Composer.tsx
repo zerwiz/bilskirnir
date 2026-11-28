@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Bot } from '@shared/types';
 import { api } from '../lib/api';
+import { conversationsApi } from '../lib/configApi';
 import { displayName, useStore } from '../store';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
@@ -112,6 +113,17 @@ export function Composer({ bot, running }: { bot: Bot; running: boolean }) {
           />
         </div>
         <div className="composer__right">
+          {bot.kind !== 'room' && (
+            <button
+              type="button"
+              className={`composer__think${bot.thinkingOff ? ' is-off' : ''}`}
+              aria-pressed={bot.thinkingOff}
+              title={bot.thinkingOff ? 'Thinking is off for this conversation. Turn it on.' : 'Turn thinking off for this conversation'}
+              onClick={() => conversationsApi.thinking(bot.id, !bot.thinkingOff).catch((e) => setError(e.message))}
+            >
+              {bot.thinkingOff ? 'Thinking off' : 'Thinking on'}
+            </button>
+          )}
           <button
             type="button"
             className={`composer__btn${dictation.state === 'recording' ? ' is-recording' : dictation.state === 'transcribing' ? ' is-transcribing' : ''}`}
