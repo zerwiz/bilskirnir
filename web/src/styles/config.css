@@ -264,3 +264,8 @@
 .send-out .cfg-btn { align-self: flex-start; min-height: 36px; }
 .door-row__raise { display: inline-block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
 .home-todos { margin-top: 22px; }
+.modal.conversations { width: min(640px, calc(100vw - 24px)); max-height: min(80vh, 720px); display: flex; flex-direction: column; }
+.conversations__body { display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow-y: auto; }
+.conversations__item { width: 100%; text-align: left; background: none; border: 0; cursor: pointer; }
+.conversations__read { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
+.conversations__line.is-user { padding-left: 24px; }

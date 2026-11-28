@@ -128,6 +128,14 @@ export const doorsApi = { get: () => req<{ doors: HouseDoor[]; at: number }>('GE
 export interface TodoReport { status: 'ok' | 'silent'; source: 'board' | 'file' | null; todos: { id: string; title: string; lane: string; due: string | null }[]; reason?: string; at: number }
 export const todosApi = { get: () => req<TodoReport>('GET', '/todos') };
 
+export interface Conversation { generation: number; current: boolean; messages: number; startedAt: number; lastAt: number; opening: string }
+export interface ConversationHit { generation: number; current: boolean; seq: number; role: 'user' | 'assistant'; snippet: string; at: number }
+export const conversationsApi = {
+  list: (botId: string) => req<{ conversations: Conversation[] }>('GET', `/conversations/${botId}`),
+  search: (botId: string, q: string) => req<{ hits: ConversationHit[] }>('GET', `/conversations/${botId}/search?q=${encodeURIComponent(q)}`),
+  read: (botId: string, generation: number) => req<{ generation: number; rows: import('@shared/types').Row[] }>('GET', `/conversations/${botId}/${generation}`),
+};
+
 export const nornirApi = {
   get: async (fresh = false): Promise<NornirReport> => {
     const res = await fetch(`/api/nornir${fresh ? '?fresh=1' : ''}`, { credentials: 'include' });

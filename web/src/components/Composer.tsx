@@ -92,6 +92,7 @@ export function Composer({ bot, running }: { bot: Bot; running: boolean }) {
                 onClose={() => setMenu(false)}
                 items={[
                   { label: 'New conversation', onSelect: fresh },
+                  { label: 'Past conversations', onSelect: () => setModal('conversations') },
                   { label: 'Connect apps', onSelect: () => setModal('apps') },
                 ]}
               />

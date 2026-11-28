@@ -52,7 +52,8 @@ export function ChatView() {
                 { label: detailsOpen ? 'Hide details' : 'Show details', hint: '⇧⌘,', onSelect: () => set({ detailsOpen: !detailsOpen }) },
                 { label: 'Open computer', onSelect: () => set({ viewerOpen: true, viewerMode: 'watch', viewerHint: null }) },
                 { label: 'New conversation', onSelect: () => api.fresh(bot.id).then(() => flash('Started a new conversation')).catch((e) => flash(e.message)) },
-                { label: 'Agent settings', onSelect: () => useConfigUI.getState().openBotSettings(bot.id) },
+                { label: 'Past conversations', onSelect: () => useStore.getState().setModal('conversations') },
+                { label: 'Agent settings',onSelect: () => useConfigUI.getState().openBotSettings(bot.id) },
               ]}
             />
           )}
