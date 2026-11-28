@@ -56,7 +56,7 @@ async function callTool(botId: string | null, rawName: string, args: any): Promi
   const userId: string = bot.user_id;
   const name = [...toolMap.keys()].find((k) => k.toLowerCase() === rawName.toLowerCase()) ?? rawName;
   const rowSeq = await claimToolRow(botId, name);
-  const ctx: ToolCtx = { userId, botId, enqueueBotMessage, depth: turnDepth(botId) };
+  const ctx: ToolCtx = { userId, botId, enqueueBotMessage, depth: turnDepth(botId), askApproval: (pol, a) => requestApproval({ userId, botId }, pol, a, rowSeq) };
   try {
     const own = toolMap.get(name);
     if (own) {
@@ -143,6 +143,26 @@ mcpApi.post('/:bot', async (c) => {
   }
   const answer = await handle(body, who.botId);
   return answer ? c.json(answer) : c.body(null, 202);
+});
+
+/**
+ * The house hands ask here before they change anything (house/hands_gate.py). The request is held until the card is
+ * answered or expires; it is asked every time.
+ */
+mcpApi.post('/:bot/approval', async (c) => {
+  const who = caller(c.req.param('bot'), c.req.header('authorization'));
+  if (!who) return c.json({ error: 'unauthorized' }, 401);
+  const bot = who.botId ? getBotRow(who.botId) : null;
+  if (!bot) return c.json({ error: 'no agent to ask in yet' }, 409);
+  const body = await c.req.json().catch(() => null);
+  const tool = String(body?.tool ?? '');
+  if (!/^[A-Za-z0-9_.-]{1,80}$/.test(tool)) return c.json({ error: 'which tool?' }, 400);
+  const args = body?.arguments && typeof body.arguments === 'object' ? body.arguments : {};
+  const rowSeq = await claimToolRow(bot.id, tool);
+  // an outside tool's own arguments are shown beside its name
+  const shown = Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]));
+  const decision = await requestApproval({ userId: bot.user_id, botId: bot.id }, { key: `house:${tool}`, once: true, title: `use ${tool.replace(/_/g, ' ')}` }, shown, rowSeq);
+  return c.json({ decision });
 });
 
 // No server-to-client stream and no sessions to end.

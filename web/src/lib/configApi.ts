@@ -32,7 +32,7 @@ export interface ComputerDetails {
   hibernation: { idleMinutes: number; viewers: number; dryRun: boolean };
 }
 
-export type BotPatch = Partial<Pick<Bot, 'name' | 'label' | 'description' | 'instructions' | 'avatarShape' | 'avatarColor' | 'effort' | 'mode'>>;
+export type BotPatch = Partial<Pick<Bot, 'name' | 'label' | 'description' | 'instructions' | 'avatarShape' | 'avatarColor' | 'effort' | 'mode' | 'tools'>>;
 
 export interface ModelRow { id: string; allowed: boolean; reason?: string }
 export interface ModelProvider {
@@ -104,6 +104,40 @@ export interface NornirJob { role?: string; days?: string[]; at?: string; comman
 export interface NornirDoor { machine: string; roles: string[]; clock: string; now: string; jobs: NornirJob[]; counts?: Record<string, number> }
 export interface NornirMachine { name: string; via: 'local' | 'ssh'; status: 'ok' | 'silent'; reason?: string; roles: string[]; door?: NornirDoor }
 export interface NornirReport { machines: NornirMachine[]; at: number }
+
+export interface HallSeat { pane: string; agent: string; status: string; cwd: string }
+export interface HallReport {
+  seats: { status: 'ok' | 'silent'; reason?: string; rows: HallSeat[]; unread: number };
+  arm: { status: 'held' | 'vacant' | 'silent'; reason?: string; holder?: Record<string, string> };
+  at: number;
+}
+export const hallApi = { get: () => req<HallReport>('GET', '/hall') };
+
+export interface Roster {
+  figures: { figure: string; name: string; descriptor: string; crafts: string[]; model: string }[];
+  projects: { id: string; name: string }[];
+}
+export const figuresApi = {
+  roster: () => req<Roster>('GET', '/figures'),
+  send: (o: { botId: string; figure: string; task: string; project: string }) => req<{ ok: true }>('POST', '/figures/send', o),
+};
+
+export interface HouseDoor { id: string; name: string; state: 'up' | 'down' | 'not-set-up' | 'unknown'; gives: string; detail: string; raise: string }
+export const doorsApi = { get: () => req<{ doors: HouseDoor[]; at: number }>('GET', '/doors') };
+
+export interface TodoReport { status: 'ok' | 'silent'; source: 'board' | 'file' | null; todos: { id: string; title: string; lane: string; due: string | null }[]; reason?: string; at: number }
+export const todosApi = { get: () => req<TodoReport>('GET', '/todos') };
+
+export interface Conversation { generation: number; current: boolean; messages: number; startedAt: number; lastAt: number; opening: string }
+export interface ConversationHit { generation: number; current: boolean; seq: number; role: 'user' | 'assistant'; snippet: string; at: number }
+export const conversationsApi = {
+  thinking: (botId: string, off: boolean) => req<{ ok: true; off: boolean }>('PUT', `/conversations/${botId}/thinking`, { off }),
+  exportUrl: (botId: string, generation: number) => `/api/conversations/${botId}/${generation}/export`,
+  remember: (botId: string, generation: number) => req<{ ok: true; line: string }>('POST', `/conversations/${botId}/${generation}/remember`),
+  list: (botId: string) => req<{ conversations: Conversation[] }>('GET', `/conversations/${botId}`),
+  search: (botId: string, q: string) => req<{ hits: ConversationHit[] }>('GET', `/conversations/${botId}/search?q=${encodeURIComponent(q)}`),
+  read: (botId: string, generation: number) => req<{ generation: number; rows: import('@shared/types').Row[] }>('GET', `/conversations/${botId}/${generation}`),
+};
 
 export const nornirApi = {
   get: async (fresh = false): Promise<NornirReport> => {

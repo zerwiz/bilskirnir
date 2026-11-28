@@ -1,6 +1,8 @@
 import { db, now } from '../db.js';
 import { newId } from '../lib/ids.js';
 import { hub } from '../lib/hub.js';
+import { bellLine, ringBell } from '../lib/bell.js';
+import { reasoningFor } from '../conversations.js';
 import { appendRow, emitBot, getBotRow, getLive, getRow, setLive, updateRow } from '../store.js';
 import type { ActivityKind, MessageBody, ToolCallBody } from '../types.js';
 import { toolkitInfo } from '../composio.js';
@@ -229,7 +231,7 @@ const pendingApprovals = (botId: string) => db.prepare("SELECT * FROM approvals 
 /** Put an approval card in the conversation and wait for the user's answer. */
 export async function requestApproval(
   who: { userId: string; botId: string },
-  pol: { key: string; toolkit?: string; title: string },
+  pol: { key: string; toolkit?: string; title: string; once?: boolean },
   args: any,
   rowSeq: number | null,
 ): Promise<ApprovalDecision> {
@@ -238,14 +240,17 @@ export async function requestApproval(
   const tk = pol.toolkit ? await toolkitInfo(pol.toolkit).catch(() => undefined) : undefined;
   const card = appendRow(botId, 'card', {
     type: 'card', card: 'approval', approvalId, title: `Allow ${getBotRow(botId).name} to ${pol.title.split(': ')[1] ?? pol.title}?`,
-    detail: describeArgs(args), tool: pol.key, toolkit: pol.toolkit, toolkitName: tk?.name, logo: tk?.logo, args, status: 'pending',
+    // a card that is asked every time shows what it will do in full, and offers no "always"
+    detail: describeArgs(args, pol.once ? 800 : 160), tool: pol.key, toolkit: pol.toolkit, toolkitName: tk?.name, logo: tk?.logo, args, status: 'pending',
+    ...(pol.once ? { once: true } : {}),
   });
   db.prepare('INSERT INTO approvals(id,bot_id,row_seq,call_id,tool,status,created_at) VALUES (?,?,?,?,?,?,?)').run(approvalId, botId, card.seq, '', pol.key, 'pending', now());
   db.prepare('UPDATE bots SET unread = unread + 1 WHERE id=?').run(botId);
   if (rowSeq !== null) patchToolRow(botId, rowSeq, { status: 'awaiting-approval' });
-  setLive(botId, { isRunning: false, activity: { kind: 'waiting_for_you', since: now() }, awaiting: { reason: humanizeSlug(pol.key), since: now() } });
+  setLive(botId, { isRunning: false, activity: { kind: 'waiting_for_you', since: now() }, awaiting: { reason: pol.once ? pol.title : humanizeSlug(pol.key), since: now() } });
   hub.emit(userId, { type: 'tasks', botId });
   emitBot(botId);
+  void ringBell(approvalId, bellLine(getBotRow(botId).name, pol.key, pol.title));
 
   let timer: NodeJS.Timeout | undefined;
   const decision = await new Promise<ApprovalDecision>((resolve) => {
@@ -292,18 +297,31 @@ export function resolveApproval(userId: string, approvalId: string, decision: 'a
   if (ap.status !== 'pending') return;
   const waiter = waiters.get(approvalId);
   if (!waiter) return expireApproval(approvalId);
-  const status = decision === 'deny' ? 'denied' : decision === 'always' ? 'always' : 'allowed';
+  const card = getRow(ap.bot_id, ap.row_seq);
+  const once = card?.body.type === 'card' && card.body.card === 'approval' && !!card.body.once;
+  const always = decision === 'always' && !once;
+  const status = decision === 'deny' ? 'denied' : always ? 'always' : 'allowed';
   db.prepare('UPDATE approvals SET status=?, resolved_at=? WHERE id=?').run(status, now(), approvalId);
-  if (decision === 'always') db.prepare("INSERT OR REPLACE INTO policies(user_id,tool,mode) VALUES (?,?,'always_allow')").run(userId, ap.tool);
+  if (always) db.prepare("INSERT OR REPLACE INTO policies(user_id,tool,mode) VALUES (?,?,'always_allow')").run(userId, ap.tool);
   setApprovalCard(ap.bot_id, ap.row_seq, approvalId, status);
   waiter.resolve(decision === 'deny' ? 'deny' : 'allow');
 }
 
-function describeArgs(args: any): string {
+function describeArgs(args: any, each = 160): string {
   if (!args || typeof args !== 'object') return '';
   const inner = Array.isArray(args.tools) ? args.tools.map((t: any) => t.arguments ?? t.args ?? t) : [args];
-  const flat = inner.map((a: any) => Object.entries(a ?? {}).filter(([, v]) => typeof v !== 'object' || v === null).slice(0, 6).map(([k, v]) => `${k}: ${String(v).slice(0, 160)}`).join('\n'));
-  return flat.join('\n\n').slice(0, 1200);
+  const flat = inner.map((a: any) => Object.entries(a ?? {}).filter(([, v]) => typeof v !== 'object' || v === null).slice(0, 8).map(([k, v]) => {
+    const s = String(v);
+    return `${k}: ${s.length > each ? `${s.slice(0, each)}… (${s.length - each} more characters)` : s}`;
+  }).join('\n'));
+  return flat.join('\n\n').slice(0, Math.max(1200, each * 2));
+}
+
+/** A line the hall itself puts into an agent's room. The room may be gone by the time there is something to say. */
+export function sayNotice(botId: string, text: string, tone: 'info' | 'warn' | 'error' = 'info') {
+  if (!getBotRow(botId)) return;
+  appendRow(botId, 'notice', { type: 'notice', text, tone });
+  emitBot(botId);
 }
 
 // ---------- the engine's event stream ----------
@@ -497,7 +515,7 @@ async function runTurn(botId: string, trigger: Trigger) {
           conversation: `hq-${botId}-g${bot.generation}`,
           stream: true,
           store: true,
-          model_options: { reasoning_effort: bot.effort ?? 'medium' },
+          model_options: { reasoning: reasoningFor(botId, bot.generation, bot.effort) },
         }),
       });
       if (!res.ok || !res.body) throw new Error(await failureText(res));
@@ -613,7 +631,7 @@ async function runTurn(botId: string, trigger: Trigger) {
           ...(bot.model ? { model: bot.model } : {}), ...(bot.provider ? { provider: bot.provider } : {}),
           // Hermes reads the effort NESTED (model_options.reasoning.effort); a flat reasoning_effort was ignored, and a
           // bare run on deepseek-v4.1-flash spent 45,421 tokens reasoning over "reply: noted" (2026-11-13)
-          model_options: { reasoning: { effort: bot.effort ?? 'medium' } },
+          model_options: { reasoning: reasoningFor(botId, bot.generation, bot.effort) },
         }),
       });
       let retried = false;

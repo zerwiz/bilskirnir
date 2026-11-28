@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { bootRefusal } from './lib/walls.js';
 
 function req(name: string): string {
   const v = process.env[name];
@@ -32,6 +33,8 @@ const hermesHome = physical(process.env.HERMES_HOME_PRIMARY || path.join(os.home
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
+  /** The address another device reaches the hall by (a private-network or tunnel HTTPS name); sign-in links use it. */
+  publicUrl: (process.env.BILSKIRNIR_PUBLIC_URL ?? '').trim().replace(/\/+$/, ''),
   /** Public URL of this server, used for OAuth callbacks. */
   serverUrl: process.env.SERVER_URL ?? `http://localhost:${process.env.PORT ?? 8787}`,
   /** Needed only on the xAI voice road (BILSKIRNIR_VOICE=xai) and for X search; the house road runs without it. */
@@ -51,7 +54,7 @@ export const env = {
   /** Ymir runs this app on the operator's own machine: no sign-in. Set to the operator's email to enter as them. */
   localOperator: (process.env.LOCAL_OPERATOR ?? '').trim(),
   /** Loopback by default — a local app is never a public door (Ymir RULES/24). */
-  host: process.env.HOST ?? '127.0.0.1',
+  host: process.env.HOST || '127.0.0.1',
   dbPath: process.env.DB_PATH ?? new URL('../../data/grokbot.db', import.meta.url).pathname,
 
   // ---- Hermes engine ----
@@ -86,3 +89,7 @@ export const env = {
   /** Comma-separated emails allowed to sign in; empty = anyone who can reach the app. */
   allowedEmails: (process.env.ALLOWED_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
 };
+
+// plan 396 rank 1: refuse to boot, before anything is opened, when no-sign-in mode would listen beyond this machine.
+const refusal = bootRefusal(env.host, env.localOperator);
+if (refusal) throw new Error(refusal);

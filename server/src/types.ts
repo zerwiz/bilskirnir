@@ -25,10 +25,16 @@ export interface Bot {
   avatarColor: AvatarColor;
   mode: 'personal' | 'teammate';
   isPrimary: boolean;
+  /** The Hermes toolsets this agent holds. */
+  tools: string[];
+  /** False for the agent whose engine the hall does not write. */
+  toolsEditable: boolean;
   /** 'room' = group chat (members answer instead of the bot itself). */
   kind?: 'agent' | 'room';
   pinned: boolean;
   effort: 'low' | 'medium' | 'high' | 'xhigh';
+  /** Thinking is switched off for the conversation that is open now. */
+  thinkingOff: boolean;
   /** Voice chat settings: xAI voice id, speed multiplier (0.7–1.5), BCP-47 language or 'auto'. */
   voice: string;
   voiceSpeed: number;
@@ -93,6 +99,8 @@ export type CardBody =
       type: 'card';
       card: 'approval';
       approvalId: string;
+      /** Asked every time: the card offers no "always allow". */
+      once?: boolean;
       title: string;
       detail: string;
       tool: string;

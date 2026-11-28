@@ -11,9 +11,12 @@ import { ConnectAppsModal } from './components/modals/ConnectAppsModal';
 import { CreateBotModal } from './components/modals/CreateBotModal';
 import { CreateGroupModal } from './components/modals/CreateGroupModal';
 import { SearchModal } from './components/modals/SearchModal';
+import { ConversationsModal } from './components/modals/ConversationsModal';
 import { ConfigLayer } from './components/config/ConfigLayer';
 import { TasksView } from './components/config/TasksView';
 import { NornirView } from './components/config/NornirView';
+import { HallView } from './components/config/HallView';
+import { DoorsView } from './components/config/DoorsView';
 import { useConfigUI } from './configStore';
 
 function Shell() {
@@ -66,13 +69,14 @@ function Shell() {
   return (
     <div className={`app${collapsed ? ' is-sidebar-collapsed' : ''}${showDetails ? ' has-details' : ''}${drawerOpen ? ' has-drawer' : ''}`}>
       <Sidebar />
-      {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : <ChatView />}
+      {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : view === 'hall' ? <HallView /> : view === 'doors' ? <DoorsView /> : <ChatView />}
       {/* the veil: only drawn on a narrow screen, behind the drawer or the details; a tap folds them away */}
       <div className="shell-veil" aria-hidden onClick={() => useStore.getState().set(drawerOpen ? { drawerOpen: false } : { detailsOpen: false })} />
       {showDetails && <DetailsPanel />}
       {modal === 'create' && <CreateBotModal />}
       {modal === 'group' && <CreateGroupModal />}
       {modal === 'search' && <SearchModal />}
+      {modal === 'conversations' && <ConversationsModal />}
       {modal === 'apps' && <ConnectAppsModal />}
       {viewerOpen && <ComputerViewer />}
       <ConfigLayer />

@@ -5,7 +5,7 @@ Every agent of the hall is a house agent from birth. The primary's engine (setup
 the app (server/src/engine.ts) are dressed by this one file, so the two can never disagree.
 
   house.py names                       the hall's assistant and the house values, one tab-separated line
-  house.py parts  [--name N --role R --browser URL --json]
+  house.py parts  [--name N --role R --browser URL --tools a,b --json]
                                        the config keys the house owns (mcp_servers, platform_toolsets,
                                        hooks, browser) as YAML, or as JSON for the server to merge
   house.py soul   --name N --role R [--description D] [--existing FILE | --full]
@@ -112,6 +112,9 @@ def merge_config(existing_text, rendered_text):
         new.setdefault('mcp_servers', {})
         for k, v in old['mcp_servers'].items():
             new['mcp_servers'].setdefault(k, v)
+        # a Gimlé entry the user already holds is theirs: the house's read-only one never narrows it
+        if 'gimle' in old['mcp_servers']:
+            new['mcp_servers']['gimle'] = old['mcp_servers']['gimle']
     ot = (old.get('platform_toolsets') or {}).get('api_server') if isinstance(old.get('platform_toolsets'), dict) else None
     if isinstance(ot, list):
         nt = new.setdefault('platform_toolsets', {}).setdefault('api_server', [])
@@ -121,7 +124,35 @@ def merge_config(existing_text, rendered_text):
     return yaml.safe_dump(new, sort_keys=False, allow_unicode=True)
 
 
-def parts(browser=''):
+# Gimlé's reading tools. The house hands every agent these and no writing one: a change to the board waits for the
+# approval road (plan 396 ranks 6 and 8).
+GIMLE_READS = ['who_am_i', 'list_places', 'place_board', 'list_cards', 'get_card', 'search_cards', 'list_members',
+               'list_states', 'list_labels', 'list_cycles', 'list_modules', 'list_plans', 'read_plan', 'meeting_record',
+               'who_owes_what', 'my_tasks', 'list_docs', 'read_doc', 'find_doc', 'shortcuts']
+
+
+def gimle():
+    """The Gimlé door, read-only, where this seat holds its own token for the engine (enrolled by the kit's
+    enrol.py). The entry runs the kit's bridge, which reads the token file itself: no token enters a config.
+    The door's address is GIMLE_DOOR, else the one this machine's Hermes was enrolled with. No address, no entry."""
+    d = os.environ.get('GIMLE_ENROL_DIR') or os.path.expanduser('~/.config/gimle')
+    kit = os.path.join(d, 'enrol.py')
+    if not (os.path.isfile(kit) and os.path.isfile(os.path.join(d, 'tokens', 'hermes.token'))):
+        return None
+    door = os.environ.get('GIMLE_DOOR', '')
+    if not door:
+        try:
+            import yaml
+            with open(os.path.expanduser('~/.hermes/config.yaml')) as f:
+                args = [str(x) for x in yaml.safe_load(f)['mcp_servers']['gimle']['args']]
+            door = args[args.index('--door') + 1]
+        except Exception:
+            return None
+    return {'command': 'python3', 'args': [kit, 'bridge', '--harness', 'hermes', '--door', door], 'enabled': True,
+            'tools': {'include': GIMLE_READS}}
+
+
+def parts(browser='', only=None):
     r = runtime_dir()
     gw = os.environ.get('BILSKIRNIR_MCP_GATEWAY') or 'http://127.0.0.1:8316'
     hook = os.environ.get('BILSKIRNIR_SESSION_HOOK') or os.path.expanduser('~/.hermes/agent-hooks/ymir-session-hook.sh')
@@ -129,8 +160,16 @@ def parts(browser=''):
     for d in ('well', 'skuld', 'bolthorn'):
         mcp[d] = {'url': '%s/mcp/%s' % (gw, d), 'enabled': True}
     # the house's hands — Rödd's toolbox through one door, so every agent holds the hands Nanna holds
-    mcp['house'] = {'command': 'python3', 'args': [os.path.join(APP, 'house', 'hands-mcp.py')], 'enabled': True}
+    # (the long timeout: a call that changes something waits for the user's tap in the hall)
+    mcp['house'] = {'command': 'python3', 'args': [os.path.join(APP, 'house', 'hands-mcp.py')], 'enabled': True,
+                    'timeout': 1800}
+    board = gimle()
+    if board:
+        mcp['gimle'] = board
     tools = ['web', 'terminal', 'file', 'skills', 'todo', 'cronjob', 'vision']
+    if only is not None:
+        # the agent's own list (plan 396 rank 1): it narrows the house list and never widens it
+        tools = [t for t in tools if t in only]
     out = {'mcp_servers': mcp}
     if browser:
         # only when the agent has a desk to drive: a missing tool is a loop
@@ -150,6 +189,7 @@ def main():
     ap.add_argument('--role', default='')
     ap.add_argument('--description', default='')
     ap.add_argument('--browser', default='')
+    ap.add_argument('--tools', default=None, help='parts: the toolsets this agent holds, comma-separated')
     ap.add_argument('--existing', default='')
     ap.add_argument('--full', action='store_true')
     ap.add_argument('--rendered', default='')
@@ -159,7 +199,7 @@ def main():
         n = names()
         print('\t'.join([n['name'], n['role'], n['house'], n['fleet'], n['operator']]))
     elif a.cmd == 'parts':
-        p = parts(a.browser)
+        p = parts(a.browser, None if a.tools is None else [t for t in a.tools.split(',') if t])
         if a.json:
             print(json.dumps(p))
         else:

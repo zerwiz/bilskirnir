@@ -8,6 +8,7 @@ import { displayFor } from './box.js';
 import { cdpUrlFor, screenFor } from './computer.js';
 import { db } from './db.js';
 import { env } from './env.js';
+import { storedTools } from './lib/walls.js';
 import type { EngineInfo, EngineProvider } from './types.js';
 
 /**
@@ -190,7 +191,8 @@ export async function writeHome(botId: string): Promise<{ home: string; key: str
   }
   // The house parts — soul's doors, the house hands, toolsets, browser, session hook — come from the one
   // renderer the primary agent uses too (house/house.py), so a new bot has a to-do, a brief, the well and an arm.
-  const hp = JSON.parse(house(['parts', '--json', ...(cdp ? ['--browser', cdp] : [])]));
+  const tools = storedTools(b.tools);
+  const hp = JSON.parse(house(['parts', '--json', ...(tools ? ['--tools', tools.join(',')] : []), ...(cdp ? ['--browser', cdp] : [])]));
   cfg.platform_toolsets = { ...(cfg.platform_toolsets ?? {}), api_server: [...hp.platform_toolsets.api_server, ...(display ? ['computer_use'] : [])] };
   if (hp.hooks) cfg.hooks = hp.hooks; else delete cfg.hooks;
   cfg.terminal = { ...(cfg.terminal ?? {}), cwd };
@@ -199,6 +201,10 @@ export async function writeHome(botId: string): Promise<{ home: string; key: str
     ...(cfg.mcp_servers ?? {}),
     ...extraMcpServers(),
     ...hp.mcp_servers,
+    // a Gimlé entry the user already set for this agent is theirs: the house's read-only one never replaces it
+    ...(cfg.mcp_servers?.gimle ? { gimle: cfg.mcp_servers.gimle } : {}),
+    // where this agent's house hands ask for the user's approval (house/hands_gate.py)
+    ...(hp.mcp_servers.house ? { house: { ...hp.mcp_servers.house, env: { HQ_APPROVAL_URL: `${env.mcpBaseUrl}/mcp/${botId}/approval`, HQ_APPROVAL_TOKEN: mcpToken(botId) } } } : {}),
     hq: { url: `${env.mcpBaseUrl}/mcp/${botId}`, headers: { Authorization: `Bearer ${mcpToken(botId)}` }, timeout: 1800, connect_timeout: 30 },
   };
   writePrivate(cfgFile, YAML.stringify(cfg));

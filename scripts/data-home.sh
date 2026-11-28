@@ -18,14 +18,19 @@ APP="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # RULES/04: private data lives in the user's home (YMIR_HOME), never in the public tree and never beside it —
 # the house's precedent is Smíðja's databases in $YMIR_HOME/smidja/, ignored by the home's git like this one.
 # The XDG folder is only the fallback for a machine with no Ymir home at all.
+#
+# The home MUST come out the same however the hall is opened (2026-11-28). An installed release sits outside any Ymir
+# tree, and a start from the launcher carries no YMIR_HOME: the home was then taken from the XDG folder, the release
+# was relinked to an empty hall, and every chat and memory seemed gone, until a start from a terminal brought them
+# back. The home is now asked of the one resolver (scripts/ymir-root.sh: YMIR_HOME, the recorded choice, the default).
 _yh=""
-_root="$APP"; while [ "$_root" != / ] && [ ! -r "$_root/bin/vault/hoard-lib.sh" ]; do _root="$(dirname "$_root")"; done
-if [ -r "$_root/bin/vault/hoard-lib.sh" ]; then
-  . "$_root/bin/vault/hoard-lib.sh" 2>/dev/null && declare -f ymir_home_root >/dev/null 2>&1 && ymir_home_root _yh 2>/dev/null
-fi
+if [ -r "$APP/scripts/ymir-root.sh" ] && . "$APP/scripts/ymir-root.sh"; then bilskirnir_home_root _yh 2>/dev/null; fi
 [ -n "$_yh" ] || _yh="${YMIR_HOME:-}"
+# a default that is not there means this machine has no Ymir home; a home the user named is taken at their word
+[ -n "${YMIR_HOME:-}" ] || [ -d "$_yh" ] || _yh=""
+XDG_HALL="${XDG_DATA_HOME:-$HOME/.local/share}/ymir/bilskirnir"
 HOME_DIR="${BILSKIRNIR_DATA_HOME:-${_yh:+$_yh/bilskirnir}}"
-HOME_DIR="${HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/ymir/bilskirnir}"
+HOME_DIR="${HOME_DIR:-$XDG_HALL}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 # With no home yet, the REAL hall is chosen, not whichever checkout runs first: every Bilskirnir checkout on this
@@ -41,7 +46,9 @@ if [ ! -e "$HOME_DIR/data" ]; then
   [ -r "$HOME/.pi/agent/extensions/.ymir-root" ] && while IFS= read -r r; do
     [ -n "$r" ] && [ -d "$r/apps/bilskirnir" ] && roots="$roots $r/apps/bilskirnir"
   done < "$HOME/.pi/agent/extensions/.ymir-root"
-  for c in "$APP" "${YMIR_RUNTIME_DIR:-$HOME/ymir-runtime}/apps/bilskirnir" $roots ${BILSKIRNIR_CANDIDATES:-}; do
+  # with no hall in the home yet, one that was made in the XDG folder is a candidate too, and moves in
+  other=""; [ "$HOME_DIR" = "$XDG_HALL" ] || [ -n "${BILSKIRNIR_DATA_HOME:-}" ] || other="$XDG_HALL"
+  for c in "$APP" "${YMIR_RUNTIME_DIR:-$HOME/ymir-runtime}/apps/bilskirnir" $other $roots ${BILSKIRNIR_CANDIDATES:-}; do
     db="$c/data/grokbot.db"
     [ -f "$db" ] && [ ! -L "$c/data" ] || continue
     sz=$(stat -c %s "$db" 2>/dev/null || echo 0)
@@ -59,6 +66,12 @@ if [ ! -e "$HOME_DIR/data" ]; then
   fi
 fi
 check=0; [ "${1:-}" = "--check" ] && check=1
+# A second hall with state of its own is named, never merged behind anybody's back and never removed.
+if [ -z "${BILSKIRNIR_DATA_HOME:-}" ] && [ "$HOME_DIR" != "$XDG_HALL" ] && [ -f "$HOME_DIR/data/grokbot.db" ] \
+   && [ -f "$XDG_HALL/data/grokbot.db" ] && [ ! -L "$XDG_HALL/data" ] && [ ! -e "$XDG_HALL/data/merged-into" ]; then
+  printf 'data-home: another hall holds its own conversations at %s — bring them into this one with:\n  python3 %s/scripts/hall-merge.py %s %s\n' \
+    "$XDG_HALL" "$APP" "$XDG_HALL" "$HOME_DIR" >&2
+fi
 if [ "${busy:-0}" = 1 ]; then
   # the real hall is in use by another checkout's running server: change nothing now (this checkout keeps working
   # as it is), and let the next start after that server stops make the move

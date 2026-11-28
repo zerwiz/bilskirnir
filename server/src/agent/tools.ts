@@ -9,6 +9,7 @@ import { scheduleRoutine, unscheduleRoutine } from '../routines.js';
 import { createEventRoutine, deleteEventTrigger, describeEvent, listTriggerTypes } from '../triggers.js';
 import { setCheckins } from '../proactive.js';
 import { freeFor, upcoming } from '../managandr.js';
+import { OrderError, checkOrder, sendOutCard, spawnFigure } from '../figures.js';
 import { createRoom, postToRoom } from './rooms.js';
 import type { ActivityKind } from '../types.js';
 import { Cron } from 'croner';
@@ -18,6 +19,8 @@ export interface ToolCtx {
   botId: string;
   enqueueBotMessage: (fromBotId: string, toBotId: string, text: string, depth: number) => void;
   depth: number;
+  /** Put an approval card in this agent's room and wait for the answer. Absent where there is no room to ask in. */
+  askApproval?: (pol: { key: string; title: string; once?: boolean }, args: unknown) => Promise<'allow' | 'deny' | 'expired'>;
 }
 
 export interface ToolResult {
@@ -314,6 +317,23 @@ export const TOOLS: ToolDef[] = [
     impl: async (a, ctx) => {
       const out = postToRoom(ctx.botId, String(a.group_name), String(a.text));
       return { output: out, summary: `Posted to ${a.group_name}`, endTurn: out === 'Posted to the group.' };
+    },
+  },
+  {
+    name: 'send_out',
+    description: 'Send one of the house’s figures out on a task (a worker with its own worktree), by the figure’s name. The user is asked to approve every time. Use only when the user asked for it. project is a registry id; leave it empty for the house’s own repository.',
+    parameters: obj({ figure: { type: 'string', description: 'e.g. Sindri' }, task: { type: 'string' }, project: { type: 'string' } }, ['figure', 'task']),
+    activity: 'working',
+    label: 'Sending a figure out',
+    impl: async (a, ctx) => {
+      if (!ctx.askApproval) return { output: 'There is no room here to ask the user in, so nobody was sent out.', summary: 'Not sent' };
+      let order;
+      try { order = await checkOrder(a); }
+      catch (e: any) { if (e instanceof OrderError) return { output: e.message, summary: 'Not sent' }; throw e; }
+      const decision = await ctx.askApproval(sendOutCard(order), { figure: order.figure.name, project: order.project || 'the house’s own repository', task: order.task });
+      if (decision !== 'allow') return { output: 'The user did not approve it, so nobody was sent out. Do not retry unless they ask.', summary: 'Not approved' };
+      const sent = await spawnFigure(order);
+      return { output: sent.record, summary: sent.ok ? `Sent ${order.figure.name} out` : 'failed' };
     },
   },
   {
