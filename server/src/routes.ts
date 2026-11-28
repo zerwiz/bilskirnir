@@ -18,6 +18,7 @@ import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
 import { voiceApi } from './voice.js';
 import { AGENT_TOOLSETS, PLAIN_TOOLSETS, askedTools } from './lib/walls.js';
+import { isDirectLocal } from './lib/local.js';
 import type { AvatarColor, AvatarShape, Toolkit } from './types.js';
 
 export const api = new Hono<AuthVars>();
@@ -73,12 +74,14 @@ api.get('/auth/me', (c) => {
   let user = userFromCookieHeader(c.req.header('cookie'));
   // Local mode (Ymir): the app runs on the operator's own machine, on loopback, so there is no sign-in —
   // the first request is seated as the operator and given a session.
-  if (!user && env.localOperator) {
+  // Only at the machine itself (lib/local.ts): a proxy reaches the same loopback port, and its callers sign in.
+  const local = isDirectLocal((h) => c.req.header(h));
+  if (!user && env.localOperator && local) {
     const { id } = findOrCreateUser(env.localOperator, 'Allfather');
     createSession(c, id);
     user = { id, email: env.localOperator, name: 'Allfather', avatarUrl: null };
   }
-  return c.json({ user, devLogin: env.devLogin });
+  return c.json({ user, devLogin: env.devLogin && local });
 });
 
 api.get('/auth/google/start', async (c) => {
@@ -110,7 +113,8 @@ api.get('/auth/google/callback', async (c) => {
 });
 
 api.post('/auth/dev', async (c) => {
-  if (!env.devLogin) return c.json({ error: 'disabled' }, 403);
+  // sign-in by typing an address is for the machine itself only
+  if (!env.devLogin || !isDirectLocal((h) => c.req.header(h))) return c.json({ error: 'disabled' }, 403);
   const { email, name } = await c.req.json<{ email: string; name?: string }>();
   if (!email?.includes('@')) return c.json({ error: 'email required' }, 400);
   try {
@@ -136,7 +140,7 @@ api.post('/auth/owner', async (c) => {
     if (link) {
       const token = crypto.randomBytes(24).toString('base64url');
       signInLinks.set(token, { userId: id, expires: Date.now() + 15 * 60_000 });
-      return c.json({ ok: true, url: `${env.appUrl}/api/auth/link/${token}` });
+      return c.json({ ok: true, url: `${env.publicUrl || env.appUrl}/api/auth/link/${token}` });
     }
     createSession(c, id);
     return c.json({ ok: true });

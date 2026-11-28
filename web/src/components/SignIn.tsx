@@ -38,6 +38,7 @@ export function SignIn() {
           </form>
         )}
         {error && <div className="card__error signin__error">{error}</div>}
+        <p className="signin__sub">On a phone or another device? On the hall’s own machine run <code>scripts/phone-link.sh</code>, then open the link it prints here.</p>
         <p className="signin__foot">Part of Ymir · built on Bot HQ, open source (MIT).</p>
       </div>
     </div>

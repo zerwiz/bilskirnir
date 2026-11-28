@@ -33,6 +33,8 @@ const hermesHome = physical(process.env.HERMES_HOME_PRIMARY || path.join(os.home
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
+  /** The address another device reaches the hall by (a private-network or tunnel HTTPS name); sign-in links use it. */
+  publicUrl: (process.env.BILSKIRNIR_PUBLIC_URL ?? '').trim().replace(/\/+$/, ''),
   /** Public URL of this server, used for OAuth callbacks. */
   serverUrl: process.env.SERVER_URL ?? `http://localhost:${process.env.PORT ?? 8787}`,
   /** Needed only on the xAI voice road (BILSKIRNIR_VOICE=xai) and for X search; the house road runs without it. */
