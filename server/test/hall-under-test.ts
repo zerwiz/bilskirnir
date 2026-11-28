@@ -15,8 +15,13 @@ export const freePort = () => new Promise<number>((resolve) => {
   s.listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => resolve(p)); });
 });
 
+const made: string[] = [];
+// each test file clears away the folders it made itself, and nothing else
+process.on('exit', () => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+
 export function ground(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hall-test-'));
+  made.push(dir);
   for (const d of ['engines', 'ymirhome', 'runtime', 'hermes']) fs.mkdirSync(path.join(dir, d), { recursive: true });
   return dir;
 }
