@@ -263,3 +263,4 @@
 .send-out { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
 .send-out .cfg-btn { align-self: flex-start; min-height: 36px; }
 .door-row__raise { display: inline-block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.home-todos { margin-top: 22px; }

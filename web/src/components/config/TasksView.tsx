@@ -7,6 +7,7 @@ import { useConfigUI, useVersion } from '../../configStore';
 import { useStore } from '../../store';
 import { Glyph } from './glyphs';
 import './ui';
+import { HomeTodos } from './HomeTodos';
 import { RoomsButton } from '../Sidebar';
 
 type Filter = 'all' | 'open' | 'done';
@@ -84,6 +85,7 @@ export function TasksView() {
           ) : (
             <div className="task-list">{shown.map((t) => <TaskRow key={t.id} t={t} bot={byId.get(t.botId)} showBot />)}</div>
           )}
+          <HomeTodos />
         </div>
       </div>
     </main>

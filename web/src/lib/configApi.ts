@@ -125,6 +125,9 @@ export const figuresApi = {
 export interface HouseDoor { id: string; name: string; state: 'up' | 'down' | 'not-set-up' | 'unknown'; gives: string; detail: string; raise: string }
 export const doorsApi = { get: () => req<{ doors: HouseDoor[]; at: number }>('GET', '/doors') };
 
+export interface TodoReport { status: 'ok' | 'silent'; source: 'board' | 'file' | null; todos: { id: string; title: string; lane: string; due: string | null }[]; reason?: string; at: number }
+export const todosApi = { get: () => req<TodoReport>('GET', '/todos') };
+
 export const nornirApi = {
   get: async (fresh = false): Promise<NornirReport> => {
     const res = await fetch(`/api/nornir${fresh ? '?fresh=1' : ''}`, { credentials: 'include' });
