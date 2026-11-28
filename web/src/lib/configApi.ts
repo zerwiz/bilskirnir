@@ -122,6 +122,9 @@ export const figuresApi = {
   send: (o: { botId: string; figure: string; task: string; project: string }) => req<{ ok: true }>('POST', '/figures/send', o),
 };
 
+export interface HouseDoor { id: string; name: string; state: 'up' | 'down' | 'not-set-up' | 'unknown'; gives: string; detail: string; raise: string }
+export const doorsApi = { get: () => req<{ doors: HouseDoor[]; at: number }>('GET', '/doors') };
+
 export const nornirApi = {
   get: async (fresh = false): Promise<NornirReport> => {
     const res = await fetch(`/api/nornir${fresh ? '?fresh=1' : ''}`, { credentials: 'include' });
