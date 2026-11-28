@@ -56,7 +56,7 @@ async function callTool(botId: string | null, rawName: string, args: any): Promi
   const userId: string = bot.user_id;
   const name = [...toolMap.keys()].find((k) => k.toLowerCase() === rawName.toLowerCase()) ?? rawName;
   const rowSeq = await claimToolRow(botId, name);
-  const ctx: ToolCtx = { userId, botId, enqueueBotMessage, depth: turnDepth(botId) };
+  const ctx: ToolCtx = { userId, botId, enqueueBotMessage, depth: turnDepth(botId), askApproval: (pol, a) => requestApproval({ userId, botId }, pol, a, rowSeq) };
   try {
     const own = toolMap.get(name);
     if (own) {

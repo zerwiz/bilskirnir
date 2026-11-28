@@ -258,3 +258,7 @@
 .nornir-role { margin-left: 6px; padding: 0 6px; border-radius: var(--radius-full); background: var(--color-bg-tertiary); color: var(--color-text-secondary); font-size: 11px; }
 .nornir-job.is-failing { background: var(--color-danger-bg); }
 .nornir-job.is-elsewhere td { opacity: 0.55; }
+
+/* ---------- Send out ---------- */
+.send-out { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.send-out .cfg-btn { align-self: flex-start; min-height: 36px; }

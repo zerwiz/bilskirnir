@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { hallApi, type HallReport } from '../../lib/configApi';
 import './ui';
+import { SendOut } from './SendOut';
 import { RoomsButton } from '../Sidebar';
 
 const REFRESH_MS = 15_000;
@@ -27,6 +28,7 @@ export function HallView() {
         <div className="tasks-view__inner nornir-inner">
           {error && <div className="panel-card"><div className="panel-empty">The house could not be read: {error}</div></div>}
           {!report && !error && <div className="cfg-empty">Looking over the house…</div>}
+          <SendOut />
           {arm && (
             <section className="nornir-machine">
               <div className="section-label">The arm</div>

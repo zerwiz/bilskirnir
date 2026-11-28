@@ -97,6 +97,8 @@ export type CardBody =
       type: 'card';
       card: 'approval';
       approvalId: string;
+      /** Asked every time: the card offers no "always allow". */
+      once?: boolean;
       title: string;
       detail: string;
       tool: string;

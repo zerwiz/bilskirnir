@@ -18,6 +18,7 @@ import { calendarApi } from './routes-calendar.js';
 import { roomsApi } from './routes-rooms.js';
 import { nornirApi } from './routes-nornir.js';
 import { hallApi } from './routes-hall.js';
+import { figuresApi } from './routes-figures.js';
 import { enqueue, expireStaleApprovals } from './agent/loop.js';
 import { desSelfTest } from './lib/des.js';
 import { configApi } from './routes-config.js';
@@ -40,6 +41,7 @@ app.route('/api/calendar', calendarApi);
 app.route('/api/rooms', roomsApi);
 app.route('/api/nornir', nornirApi);
 app.route('/api/hall', hallApi);
+app.route('/api/figures', figuresApi);
 app.route('/api', api);
 app.route('/api', configApi);
 

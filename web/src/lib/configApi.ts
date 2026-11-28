@@ -113,6 +113,15 @@ export interface HallReport {
 }
 export const hallApi = { get: () => req<HallReport>('GET', '/hall') };
 
+export interface Roster {
+  figures: { figure: string; name: string; descriptor: string; crafts: string[]; model: string }[];
+  projects: { id: string; name: string }[];
+}
+export const figuresApi = {
+  roster: () => req<Roster>('GET', '/figures'),
+  send: (o: { botId: string; figure: string; task: string; project: string }) => req<{ ok: true }>('POST', '/figures/send', o),
+};
+
 export const nornirApi = {
   get: async (fresh = false): Promise<NornirReport> => {
     const res = await fetch(`/api/nornir${fresh ? '?fresh=1' : ''}`, { credentials: 'include' });
