@@ -105,6 +105,14 @@ export interface NornirDoor { machine: string; roles: string[]; clock: string; n
 export interface NornirMachine { name: string; via: 'local' | 'ssh'; status: 'ok' | 'silent'; reason?: string; roles: string[]; door?: NornirDoor }
 export interface NornirReport { machines: NornirMachine[]; at: number }
 
+export interface HallSeat { pane: string; agent: string; status: string; cwd: string }
+export interface HallReport {
+  seats: { status: 'ok' | 'silent'; reason?: string; rows: HallSeat[]; unread: number };
+  arm: { status: 'held' | 'vacant' | 'silent'; reason?: string; holder?: Record<string, string> };
+  at: number;
+}
+export const hallApi = { get: () => req<HallReport>('GET', '/hall') };
+
 export const nornirApi = {
   get: async (fresh = false): Promise<NornirReport> => {
     const res = await fetch(`/api/nornir${fresh ? '?fresh=1' : ''}`, { credentials: 'include' });

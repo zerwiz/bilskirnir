@@ -21,6 +21,14 @@ export function ground(): string {
   return dir;
 }
 
+/** A stand-in for one of Ymir's doors, inside the fenced runtime. */
+export function stubDoor(dir: string, rel: string, body: string): string {
+  const file = path.join(dir, 'runtime', rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
+  return file;
+}
+
 export function hallEnv(dir: string, port: number, extra: Record<string, string> = {}): Record<string, string> {
   return {
     PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: dir,
