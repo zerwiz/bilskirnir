@@ -247,7 +247,7 @@ export async function requestApproval(
   db.prepare('INSERT INTO approvals(id,bot_id,row_seq,call_id,tool,status,created_at) VALUES (?,?,?,?,?,?,?)').run(approvalId, botId, card.seq, '', pol.key, 'pending', now());
   db.prepare('UPDATE bots SET unread = unread + 1 WHERE id=?').run(botId);
   if (rowSeq !== null) patchToolRow(botId, rowSeq, { status: 'awaiting-approval' });
-  setLive(botId, { isRunning: false, activity: { kind: 'waiting_for_you', since: now() }, awaiting: { reason: humanizeSlug(pol.key), since: now() } });
+  setLive(botId, { isRunning: false, activity: { kind: 'waiting_for_you', since: now() }, awaiting: { reason: pol.once ? pol.title : humanizeSlug(pol.key), since: now() } });
   hub.emit(userId, { type: 'tasks', botId });
   emitBot(botId);
   void ringBell(approvalId, bellLine(getBotRow(botId).name, pol.key, pol.title));

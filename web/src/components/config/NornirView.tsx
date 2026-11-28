@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { nornirApi, type NornirDoor, type NornirJob, type NornirMachine, type NornirReport } from '../../lib/configApi';
 import { useConfigUI } from '../../configStore';
+import { useStore } from '../../store';
 import { Glyph } from './glyphs';
 import './ui';
 import { RoomsButton } from '../Sidebar';
@@ -147,7 +148,7 @@ export function NornirView() {
 export function NornirIsland() {
   const view = useConfigUI((s) => s.view);
   return (
-    <button type="button" className={`sidebar-island${view === 'nornir' ? ' is-active' : ''}`} onClick={() => useConfigUI.getState().setView(view === 'nornir' ? 'chat' : 'nornir')} title="Nornir" aria-pressed={view === 'nornir'}>
+    <button type="button" className={`sidebar-island${view === 'nornir' ? ' is-active' : ''}`} onClick={() => { useConfigUI.getState().setView(view === 'nornir' ? 'chat' : 'nornir'); useStore.getState().set({ drawerOpen: false }); }} title="Nornir" aria-pressed={view === 'nornir'}>
       <span className="sidebar-island__icon"><Glyph name="clock" size={18} /></span>
       <span className="sidebar-island__label">Nornir</span>
     </button>

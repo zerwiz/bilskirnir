@@ -330,7 +330,7 @@ export const TOOLS: ToolDef[] = [
       let order;
       try { order = await checkOrder(a); }
       catch (e: any) { if (e instanceof OrderError) return { output: e.message, summary: 'Not sent' }; throw e; }
-      const decision = await ctx.askApproval(sendOutCard(order), { figure: order.figure.name, project: order.project || 'this one', task: order.task });
+      const decision = await ctx.askApproval(sendOutCard(order), { figure: order.figure.name, project: order.project || 'the house’s own repository', task: order.task });
       if (decision !== 'allow') return { output: 'The user did not approve it, so nobody was sent out. Do not retry unless they ask.', summary: 'Not approved' };
       const sent = await spawnFigure(order);
       return { output: sent.record, summary: sent.ok ? `Sent ${order.figure.name} out` : 'failed' };
