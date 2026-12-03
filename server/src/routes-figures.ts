@@ -22,7 +22,7 @@ figuresApi.post('/send', async (c) => {
   try { order = await checkOrder(body); }
   catch (e: any) { return c.json({ error: e?.message ?? String(e) }, e instanceof OrderError ? 400 : 500); }
   // The card is in the room when this returns; the start itself waits for the tap.
-  void requestApproval({ userId, botId: bot.id }, sendOutCard(order), { figure: order.figure.name, project: order.project || 'the house’s own repository', task: order.task }, null)
+  void requestApproval({ userId, botId: bot.id }, sendOutCard(order), { figure: order.figure.name, project: order.project || 'the house’s own repository', model: order.model || `the figure’s own${order.figure.model ? ` (${order.figure.model})` : ''}`, task: order.task }, null)
     .then(async (decision) => {
       if (decision !== 'allow') return;
       const sent = await spawnFigure(order);
