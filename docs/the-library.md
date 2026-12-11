@@ -51,6 +51,13 @@ In any Markdown page, a path the page names opens in the Library when it is on a
 shortened with `…/` opens when exactly one file ends that way; a pull request named `owner/repo#n` opens on GitHub. The
 open page is kept in the address as `#library=<path>`.
 
+## A plan
+
+A plan on a realm's or a machine's plan shelf opens with its status line, the newest entries of its CHANGE LOG, and,
+when the plane answers, the threads that name it and their pull requests. The plane is read through
+`BILSKIRNIR_PLANE_URL` (loopback only) with the token in `BILSKIRNIR_PLANE_TOKEN_FILE`; until it runs, the page says
+*the plane is not running yet*. Someone other than the operator sees only the threads of their own place.
+
 ## Search
 
 The field over the shelves searches the titles, paths and text of every page the reader may read. A page must hold
@@ -60,7 +67,8 @@ every word. Titles come first, then paths, then text, newest first; at most 60. 
 
 `GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file),
 `POST /api/library/resolve` with `{ refs, from }` (where the paths a page names lead),
-`GET /api/library/search?q=` (search).
+`GET /api/library/search?q=` (search),
+`GET /api/library/plan?path=` (a plan at a glance).
 Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in only.
 
 ## CHANGE LOG
@@ -68,3 +76,4 @@ Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in 
 - 2026-12-11 — written with the Library over the home (plan 259 §15.13, §15.14).
 - 2026-12-12 — the start page, and paths in a page that open in the Library.
 - 2026-12-12 — search over titles, paths and text.
+- 2026-12-12 — a plan at a glance: status, change log, threads and pull requests.

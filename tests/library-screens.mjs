@@ -46,6 +46,12 @@ const scenes = [
     await page.locator('a.library__ref').first().click();
     await page.waitForFunction((t) => document.querySelector('.library__meta code')?.textContent === t, target, { timeout: 5000 });
   } },
+  { name: 'plan-page', act: async (page) => {
+    const plan = process.env.LIBRARY_PLAN ?? 'home/svartalfaheim/northwind/plans/101-the-orchard-map.md';
+    await page.evaluate((p) => { location.hash = `#library=${encodeURIComponent(p)}`; }, plan);
+    await page.locator('.library__plan').waitFor({ timeout: 8000 });
+    await page.locator('.library__plan-cell--wide .library__state, .library__plan-threads').first().waitFor({ timeout: 8000 });
+  } },
   { name: 'search', act: async (page, s) => {
     if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
     await page.getByLabel('Search the Library').fill(process.env.LIBRARY_SEARCH ?? 'plan');

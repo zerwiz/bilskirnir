@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
-import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryHit, type LibraryIndex, type LibraryShelf } from '../../lib/configApi';
+import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryHit, type LibraryIndex, type LibraryPlan, type LibraryShelf } from '../../lib/configApi';
 import { DRAWER_QUERY, useMedia } from '../../lib/media';
 import { useStore, displayName } from '../../store';
 import { RoomsButton } from '../Sidebar';
@@ -284,6 +284,7 @@ function Reader({ path }: { path: string }) {
         <h2 className="library__page-title">{file.name}</h2>
         <p className="library__meta"><code>{file.path}</code> · {formatBytes(file.size)} · changed {new Date(file.updated).toLocaleString()}</p>
       </header>
+      {isPlanFile(file) && <PlanPanel path={file.path} />}
       {file.note ? <p className="library__state">{file.note === 'file too large to preview' ? 'This file is over 512 KB, so it is not shown here.' : 'This is not a text file, so it is not shown here.'}</p>
         : kindOf(file.name) === 'markdown' ? <Prose body={file.body} from={file.path} />
         : <Numbered text={kindOf(file.name) === 'json' ? pretty(file.body) : file.body} />}
@@ -378,6 +379,73 @@ function FolderPage({ path, entries }: { path: string; entries: LibraryEntry[] }
         </ul>
       )}
     </article>
+  );
+}
+
+const isPlanFile = (f: LibraryFileView) => (f.shelf === 'plans' || f.shelf === 'machines') && /\.md$/i.test(f.name) && !/^README\.md$/i.test(f.name);
+
+/** The last few entries of a change log: the house appends, so the newest are at the end. */
+export function latestEntries(log: string, n = 3): string[] {
+  const items: string[] = [];
+  for (const line of log.split('\n')) {
+    if (/^[-*]\s+/.test(line)) items.push(line.replace(/^[-*]\s+/, ''));
+    else if (items.length && /^\s+\S/.test(line)) items[items.length - 1] += ` ${line.trim()}`;
+  }
+  return items.slice(-n).reverse();
+}
+
+/** A plan's own facts: its status line, the newest of its change log, and the threads and pull requests that name it. */
+function PlanPanel({ path }: { path: string }) {
+  const [p, setP] = useState<LibraryPlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setP(null); setError(null);
+    libraryApi.plan(path).then((r) => live && setP(r), (e) => live && setError((e as Error).message));
+    return () => { live = false; };
+  }, [path]);
+  if (error) return <p className="library__state library__state--down">This plan’s facts could not be read: {error}</p>;
+  if (!p) return <p className="library__state">Reading the plan’s status…</p>;
+  const jump = () => {
+    const h = [...document.querySelectorAll('.library__prose h1, .library__prose h2, .library__prose h3')].find((e) => /change\s*-?\s*log/i.test(e.textContent ?? ''));
+    h?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const latest = p.changelog ? latestEntries(p.changelog) : [];
+  return (
+    <section className="library__plan" aria-label={p.number !== null ? `Plan ${p.number} at a glance` : 'The plan at a glance'}>
+      <div className="library__plan-cell">
+        <h3 className="library__plan-head">Status</h3>
+        {p.status ? <p className="library__plan-status">{p.status}</p> : <p className="library__state library__state--unset">This plan states no status line.</p>}
+      </div>
+      <div className="library__plan-cell">
+        <h3 className="library__plan-head">Latest in the change log</h3>
+        {latest.length === 0 ? <p className="library__state library__state--unset">This plan keeps no change log.</p> : (
+          <>
+            <ul className="library__plan-log">{latest.map((e, i) => <li key={i}>{e.replace(/\*\*/g, '')}</li>)}</ul>
+            <button type="button" className="link-btn library__btn" onClick={jump}>Read the whole change log</button>
+          </>
+        )}
+      </div>
+      <div className="library__plan-cell library__plan-cell--wide">
+        <h3 className="library__plan-head">Threads and pull requests{p.number !== null ? ` that name plan ${p.number}` : ''}</h3>
+        {p.plane.state === 'not-set' && <p className="library__state library__state--unset">The plane is not running yet, so the threads and pull requests that name this plan cannot be shown.</p>}
+        {p.plane.state === 'down' && <p className="library__state library__state--down" role="status">Not shown: {p.plane.why}.</p>}
+        {p.plane.state === 'live' && p.number === null && <p className="library__state library__state--unset">This plan has no number, so no thread can name it.</p>}
+        {p.plane.state === 'live' && p.number !== null && p.plane.threads.length === 0 && <p className="library__state">No thread names plan {p.number} yet.</p>}
+        {p.plane.threads.length > 0 && (
+          <ul className="library__plan-threads">
+            {p.plane.threads.map((t) => (
+              <li key={t.id}>
+                <span className="library__plan-thread">{t.title}</span>
+                <span className={`library__chip library__chip--${t.state}`}>{t.state}</span>
+                {t.purpose && <span className="library__plan-purpose">{t.purpose}</span>}
+                {t.pr && <a className="library__plan-pr" href={t.pr.url} target="_blank" rel="noreferrer noopener">Open pull request #{t.pr.number} on GitHub · {t.pr.state}{t.pr.checks ? ` · checks ${t.pr.checks}` : ''}</a>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
 

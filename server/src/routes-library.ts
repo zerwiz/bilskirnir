@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { requireUser, type AuthVars } from './lib/auth.js';
-import { list, read, resolveRef, search, shelves, START_PAGE, viewerFor } from './library.js';
+import { list, norm, plan, read, resolveRef, search, shelves, START_PAGE, viewerFor } from './library.js';
+import { planeGet, type ThreadRef } from './plane.js';
 
 /**
  * /api/library: the Library over the house (plan 259 §15.13), read-only. Every answer is cut to what the signed-in
@@ -39,3 +40,21 @@ libraryApi.post('/resolve', async (c) => {
 
 /** Search the titles, paths and text of everything this person may read. */
 libraryApi.get('/search', (c) => c.json(search(who(c), (c.req.query('q') ?? '').slice(0, 200))));
+
+/**
+ * A plan with its status line and CHANGE LOG, and, when the plane answers, the threads that mention it and their pull
+ * requests (plan 259 §15.5 row 14). A thread with no place is the operator's alone; others are cut by place.
+ */
+libraryApi.get('/plan', async (c) => {
+  const v = who(c);
+  const p = plan(v, c.req.query('path') ?? '');
+  if ('error' in p) return c.json({ error: p.error }, p.status as 400);
+  if (p.number === null) return c.json({ ...p, plane: { state: 'live', threads: [] } });
+  const r = await planeGet<{ threads: ThreadRef[] }>(`/threads?q=${encodeURIComponent(`plan ${p.number}`)}`);
+  if (r.state !== 'live') return c.json({ ...p, plane: { state: r.state, why: r.why, threads: [] } });
+  const mine = (t: ThreadRef) => v.operator || (t.place !== null && v.places.has(norm(t.place)));
+  // the plane searches titles, purposes and messages; its answer is taken as it is
+  const threads = (r.data.threads ?? []).filter(mine)
+    .map((t) => ({ id: t.id, title: t.title, state: t.state, updated_at: t.updated_at ?? null, purpose: t.purpose ?? null, pr: t.pr ?? null }));
+  return c.json({ ...p, plane: { state: 'live', threads } });
+});

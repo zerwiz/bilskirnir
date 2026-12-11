@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import Database from 'better-sqlite3';
-import { ground, raise } from './hall-under-test.js';
+import http from 'node:http';
+import { freePort, ground, raise } from './hall-under-test.js';
 
 // the key shelf's name is put together here, so this file carries no vault-shaped path
 const KEYS = ['hodd', ['sec', 'rets'].join('')].join('/');
@@ -19,7 +20,7 @@ function fixture(dir: string) {
     fs.writeFileSync(path.join(root, rel), body);
   };
   put(home, 'svartalfaheim/realm-one/plans/README.md', '# Realm one plans\n');
-  put(home, 'svartalfaheim/realm-one/plans/001-first.md', '# First plan\n\nstatus: building\n');
+  put(home, 'svartalfaheim/realm-one/plans/001-first.md', '# First plan\n\nstatus: building\n\n## CHANGE LOG\n\n- day one — written.\n- day two — built.\n');
   put(home, 'svartalfaheim/realm-one/notes/private.md', 'not a shelf\n');
   put(home, 'svartalfaheim/realm-two/projects/tool/plans/002-second.md', '# Second plan\n');
   put(home, 'hodd/docs/start.md', '# Start\n');
@@ -145,6 +146,71 @@ test('search finds titles before text, newest first, and never past the shelves'
     // the key shelf's words, a file off the shelves and one only a link out could reach: never found
     for (const q of ['KEY=never', 'not a shelf', 'outside the home']) assert.deepEqual((await find(q)).hits, [], q);
     assert.deepEqual((await find('x')).hits, []);
+  } finally { await hall.stop(); }
+});
+
+/** A stand-in plane: answers /api/v1/threads with invented threads, and only with the right token. */
+async function standInPlane(token: string) {
+  const port = await freePort();
+  const asked: string[] = [];
+  const server = http.createServer((req, res) => {
+    asked.push(req.url ?? '');
+    res.setHeader('content-type', 'application/json');
+    if (req.headers.authorization !== `Bearer ${token}`) { res.statusCode = 401; res.end(JSON.stringify({ ok: false, error: { code: 'unauthorised', message: 'No token.' } })); return; }
+    res.end(JSON.stringify({ threads: [
+      { id: 'thr_1', title: 'Build plan 1', state: 'done', place: null, purpose: 'Drawing row two', pr: { number: 7, url: 'https://example.test/pr/7', state: 'open', checks: 'passing' } },
+      { id: 'thr_2', title: 'Plan 1 for the realm', state: 'open', place: 'Realm One', pr: null },
+      { id: 'thr_3', title: 'Plan 1 elsewhere', state: 'open', place: 'Other Place', pr: null },
+    ] }));
+  });
+  await new Promise<void>((r) => server.listen(port, '127.0.0.1', () => r()));
+  return { url: `http://127.0.0.1:${port}`, asked, stop: () => new Promise<void>((r) => server.close(() => r())) };
+}
+
+test('a plan opens with its status, its change log, and the threads that name it when the plane answers', async () => {
+  const dir = ground();
+  fixture(dir);
+  const tokenFile = path.join(dir, 'plane.token');
+  fs.writeFileSync(tokenFile, 'invented-token\n');
+  const plane = await standInPlane('invented-token');
+  const PLAN = '/api/library/plan?path=home/svartalfaheim/realm-one/plans/001-first.md';
+  // not set: said in words, never empty
+  let hall = await raise({}, dir);
+  try {
+    const p = (await hall.call('GET', PLAN)).body;
+    assert.deepEqual([p.number, p.title, p.status], [1, 'First plan', 'building']);
+    assert.equal(p.changelog, '- day one — written.\n- day two — built.');
+    assert.deepEqual(p.plane, { state: 'not-set', why: 'the plane is not running yet', threads: [] });
+    assert.equal((await hall.call('GET', '/api/library/plan?path=home/svartalfaheim/realm-one/plans/README.md')).status, 400);
+    assert.equal((await hall.call('GET', '/api/library/plan?path=home/hodd/docs/start.md')).status, 400);
+  } finally { await hall.stop(); }
+  // live: the operator sees every thread that names it, with its pull request
+  hall = await raise({ BILSKIRNIR_PLANE_URL: plane.url, BILSKIRNIR_PLANE_TOKEN_FILE: tokenFile }, dir);
+  try {
+    const p = (await hall.call('GET', PLAN)).body;
+    assert.equal(p.plane.state, 'live');
+    assert.deepEqual(p.plane.threads.map((t: any) => t.id), ['thr_1', 'thr_2', 'thr_3']);
+    assert.equal(p.plane.threads[0].pr.number, 7);
+    assert.equal(plane.asked.at(-1), '/api/v1/threads?q=plan%201');
+    // a member sees only the threads of their place; never a house thread
+    const cookie = sessionFor(dir, 'member@example.test');
+    const m = await (await fetch(`${hall.url}${PLAN}`, { headers: { cookie } })).json();
+    assert.deepEqual(m.plane.threads.map((t: any) => t.id), ['thr_2']);
+  } finally { await hall.stop(); }
+  await plane.stop();
+  // down: the plane does not answer
+  hall = await raise({ BILSKIRNIR_PLANE_URL: plane.url, BILSKIRNIR_PLANE_TOKEN_FILE: tokenFile }, dir);
+  try {
+    const p = (await hall.call('GET', PLAN)).body;
+    assert.equal(p.plane.state, 'down');
+    assert.match(p.plane.why, /not answering/);
+  } finally { await hall.stop(); }
+  // an address off the loopback is never used
+  hall = await raise({ BILSKIRNIR_PLANE_URL: 'http://plane.example.test:4000' }, dir);
+  try {
+    const p = (await hall.call('GET', PLAN)).body;
+    assert.equal(p.plane.state, 'not-set');
+    assert.match(p.plane.why, /loopback/);
   } finally { await hall.stop(); }
 });
 

@@ -66,9 +66,10 @@ function realBase(b: Base): string | null {
 
 // ---------- who is reading ----------
 
-export interface Viewer { operator: boolean; realms: Set<string> }
+/** Who is reading: the operator, or someone with these realms (folders) and these places (Gimlé's names, normalised). */
+export interface Viewer { operator: boolean; realms: Set<string>; places: Set<string> }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 function readYaml(rel: string): any {
   try { return YAML.parse(fs.readFileSync(path.join(ymirHome(), rel), 'utf8')) ?? {}; } catch { return {}; }
@@ -80,7 +81,7 @@ export function viewerFor(email: string): Viewer {
   const op = readYaml('hodd/identity/operator.yaml');
   const opMails = [env.localOperator, ...Object.entries(op).filter(([k, v]) => /^email/.test(k) && typeof v === 'string').map(([, v]) => v as string)]
     .map((m) => m.trim().toLowerCase()).filter(Boolean);
-  if (e && opMails.includes(e)) return { operator: true, realms: new Set() };
+  if (e && opMails.includes(e)) return { operator: true, realms: new Set(), places: new Set() };
   const access = readYaml('hodd/identity/gimle-access.yaml');
   const places = new Set<string>();
   for (const p of Array.isArray(access.people) ? access.people : []) {
@@ -92,7 +93,7 @@ export function viewerFor(email: string): Viewer {
   try {
     for (const d of fs.readdirSync(path.join(ymirHome(), 'svartalfaheim'))) if (places.has(norm(d))) realms.add(d);
   } catch { /* no realms */ }
-  return { operator: false, realms };
+  return { operator: false, realms, places };
 }
 
 // ---------- paths ----------
@@ -395,4 +396,48 @@ export function search(v: Viewer, q: string, limit = 60): { hits: Hit[]; scanned
   }
   hits.sort((a, b) => a.rank - b.rank || b.t - a.t);
   return { hits: hits.slice(0, limit).map(({ rank: _r, t: _t, ...h }) => h), scanned, total: files.length, partial };
+}
+
+// ---------- a plan ----------
+
+export interface PlanView { path: string; number: number | null; title: string; status: string | null; changelog: string | null }
+
+/** A plan file: one on a plan shelf (a realm's or a machine's) whose name is not its ledger's README. */
+export function isPlan(libPath: string): boolean {
+  const m = /^(home|house)\/(.+)$/.exec(libPath);
+  if (!m) return false;
+  const s = shelfOf(m[1] as Base, m[2]);
+  return !!s && (s.id === 'plans' || s.id === 'machines') && /\.md$/i.test(m[2]) && !/(^|\/)README\.md$/i.test(m[2]);
+}
+
+/** The status line a plan states, in any of the ways the house writes it. */
+export function statusOf(body: string): string | null {
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(body);
+  const fs1 = fm && /^status:\s*["']?(.+?)["']?\s*$/m.exec(fm[1]);
+  if (fs1) return fs1[1].slice(0, 300);
+  const m = /(?:^|\s|\|)\**status\**:?\**\s*:?\s*(.+)$/im.exec(fm ? body.slice(fm[0].length) : body);
+  if (!m) return null;
+  return m[1].replace(/\s+\*{0,2}(priority|owner|opened)\*{0,2}:.*$/i, '').replace(/[*_]/g, '').replace(/\s*\|\s*$/, '').trim().slice(0, 300) || null;
+}
+
+/** A plan's CHANGE LOG section (its Markdown), or null when it keeps none. */
+export function changelogOf(body: string): string | null {
+  const lines = body.split('\n');
+  const at = lines.findIndex((l) => /^#{1,6}\s*change\s*-?\s*log\b/i.test(l));
+  if (at < 0) return null;
+  const level = /^(#+)/.exec(lines[at])![1].length;
+  let end = lines.length;
+  for (let i = at + 1; i < lines.length; i++) { const h = /^(#+)\s/.exec(lines[i]); if (h && h[1].length <= level) { end = i; break; } }
+  const text = lines.slice(at + 1, end).join('\n').trim();
+  return text || null;
+}
+
+export function plan(v: Viewer, libPath: string): PlanView | { error: string; status: number } {
+  if (!isPlan(libPath)) return { error: 'not a plan', status: 400 };
+  const f = read(v, libPath);
+  if ('error' in f) return f;
+  const n = /^(\d+)[-_ .]/.exec(f.name);
+  const fm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(f.body);
+  const h = /^#\s+(.+)$/m.exec(fm ? f.body.slice(fm[0].length) : f.body);
+  return { path: libPath, number: n ? Number(n[1]) : null, title: (h?.[1] ?? f.name).trim(), status: statusOf(f.body), changelog: changelogOf(f.body) };
 }
