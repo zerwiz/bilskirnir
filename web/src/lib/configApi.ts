@@ -109,6 +109,8 @@ export interface HallSeat { pane: string; agent: string; status: string; cwd: st
 export interface HallReport {
   seats: { status: 'ok' | 'silent'; reason?: string; rows: HallSeat[]; unread: number };
   arm: { status: 'held' | 'vacant' | 'silent'; reason?: string; holder?: Record<string, string> };
+  lanes?: { status: 'ok' | 'silent'; reason?: string; count?: string; source?: string; rows: { lane: string; state: string; name: string; started: string; running: string }[] };
+  models?: { status: 'ok' | 'silent'; reason?: string; providers: { provider: string; models: string }[] };
   at: number;
 }
 export const hallApi = { get: () => req<HallReport>('GET', '/hall') };

@@ -48,6 +48,8 @@ export const SHELVES: Shelf[] = [
     patterns: [seg('state/*.decision'), seg('state/decisions')] },
   { id: 'retired', label: 'Retired branches', about: 'what was deleted, with its last commit', base: 'home', house: true, order: 'recent', patterns: [seg('hodd/data/retired-branches*')] },
   { id: 'memory', label: 'Memory ledger', about: 'the top programs per seat over time', base: 'home', house: true, order: 'recent', patterns: [seg('state/ward/mem-ledger.jsonl')] },
+  { id: 'canary', label: 'Canary', about: 'every link of the fleet’s road, proven each hour, and the first broken one', base: 'home', house: true, order: 'recent', patterns: [seg('state/canary')] },
+  { id: 'groa', label: 'Gróa’s faults', about: 'what the update loop found wrong, run by run', base: 'home', house: true, order: 'recent', patterns: [seg('state/groa/faults')] },
   { id: 'fixes', label: 'Fix notes', about: 'every fault the house found and how it was mended', base: 'house', house: true, order: 'name', patterns: [seg('docs/fixes')] },
   { id: 'runbooks', label: 'Runbooks', about: 'how the house is run', base: 'house', house: true, order: 'name', patterns: [seg('docs/runbooks')] },
   { id: 'features', label: 'Features', about: 'the feature catalogue, a page per feature', base: 'house', house: true, order: 'name', patterns: [seg('FEATURES.md'), seg('docs/features')] },

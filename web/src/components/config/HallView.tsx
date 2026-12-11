@@ -18,11 +18,11 @@ export function HallView() {
   const arm = report?.arm;
 
   return (
-    <main className="chat tasks-view">
+    <main className="chat tasks-view house-view">
       <header className="tasks-view__header">
         <RoomsButton />
         <div className="tasks-view__title">The house</div>
-        <button type="button" className="link-btn link-btn--small" onClick={load}>Refresh</button>
+        <button type="button" className="link-btn plane__btn" onClick={load}>Read the house again</button>
       </header>
       <div className="tasks-view__scroll">
         <div className="tasks-view__inner nornir-inner">
@@ -56,6 +56,39 @@ export function HallView() {
                   </div>
                 )}
                 {seats.unread > 0 && <div className="panel-empty">{seats.unread} row(s) of the door’s answer could not be read.</div>}
+              </div>
+            </section>
+          )}
+          {report?.lanes && (
+            <section className="nornir-machine" aria-label="The heavy lanes">
+              <div className="section-label">Heavy lanes{report.lanes.status === 'ok' && report.lanes.count ? ` · ${report.lanes.count} on this machine` : ''}</div>
+              <div className="panel-card nornir-card">
+                {report.lanes.status === 'silent' ? <div className="panel-empty">The heavy lanes could not be read: {report.lanes.reason}</div> : (
+                  <div className="nornir-scroll">
+                    <table className="nornir-table">
+                      <thead><tr><th>Lane</th><th>State</th><th>Held by</th><th>For</th></tr></thead>
+                      <tbody>{report.lanes.rows.map((l) => (
+                        <tr key={l.lane}><td>{l.lane}</td><td>{l.state}</td><td>{l.name || (l.state === 'free' ? 'nobody' : 'not said')}</td><td>{l.running || (l.state === 'free' ? '—' : 'not said')}</td></tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                )}
+                {report.lanes.source && <div className="panel-empty">The count comes from: {report.lanes.source}.</div>}
+              </div>
+            </section>
+          )}
+          {report?.models && (
+            <section className="nornir-machine" aria-label="The model catalogue">
+              <div className="section-label">Models this machine can reach{report.models.status === 'ok' ? ` · ${report.models.providers.length} providers` : ''}</div>
+              <div className="panel-card nornir-card">
+                {report.models.status === 'silent' ? <div className="panel-empty">The model catalogue could not be read: {report.models.reason}</div> : (
+                  <div className="nornir-scroll">
+                    <table className="nornir-table">
+                      <thead><tr><th>Provider</th><th>Models</th></tr></thead>
+                      <tbody>{report.models.providers.map((p) => <tr key={p.provider}><td><code>{p.provider}</code></td><td>{p.models}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </section>
           )}

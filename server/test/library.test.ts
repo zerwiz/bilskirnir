@@ -69,7 +69,7 @@ test('the operator reads every shelf in place, and nothing outside them', async 
     const lib = (await hall.call('GET', '/api/library')).body;
     assert.equal(lib.operator, true);
     const ids = lib.shelves.map((s: any) => s.id);
-    assert.deepEqual(ids, ['plans', 'docs', 'audits', 'machines', 'reports', 'questions', 'decisions', 'retired', 'memory', 'fixes', 'runbooks', 'features']);
+    assert.deepEqual(ids, ['plans', 'docs', 'audits', 'machines', 'reports', 'questions', 'decisions', 'retired', 'memory', 'canary', 'groa', 'fixes', 'runbooks', 'features']);
     const plans = lib.shelves.find((s: any) => s.id === 'plans').roots.map((r: any) => [r.path, r.name]);
     assert.deepEqual(plans, [['home/svartalfaheim/realm-one/plans', 'realm-one'], ['home/svartalfaheim/realm-two/projects/tool/plans', 'realm-two · tool']]);
     const memory = lib.shelves.find((s: any) => s.id === 'memory');

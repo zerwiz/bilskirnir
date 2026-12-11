@@ -76,6 +76,13 @@ const scenes = [
     await page.locator('.plane .plane__state:not(:empty), .plane .plane__card').first().waitFor({ timeout: 8000 });
     await page.waitForTimeout(400);
   } },
+  { name: 'the-house', act: async (page, s) => {
+    if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
+    await page.getByRole('button', { name: 'The house' }).click();
+    await page.getByText(/Heavy lanes|Models this machine can reach/).first().waitFor({ timeout: 15000 });
+    await page.getByLabel('The model catalogue').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(450);
+  } },
   { name: 'back-to-library', act: async (page, s) => {
     if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
     await page.getByRole('button', { name: 'Library' }).click();
@@ -98,7 +105,7 @@ const audit = () => {
     for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) layers.push(c); if (c && c[3] >= 1) break; }
     return layers.reverse().reduce((acc, c) => over(c, acc), ground);
   };
-  const root = document.querySelector('.library') ?? document.querySelector('.plane');
+  const root = document.querySelector('.library') ?? document.querySelector('.plane') ?? document.querySelector('.house-view');
   if (!root) return { missing: true };
   // the sidebar's entries are targets too, when they are on screen
   const islands = [...document.querySelectorAll('.sidebar-island')].filter((b) => b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().left >= 0);

@@ -73,4 +73,10 @@ put(rt, 'docs/fixes/mill/2026-12-02-the-wheel-turns.md', '# The wheel turns\n\nT
 put(rt, 'docs/runbooks/lighting-the-lanterns.md', '# Lighting the lanterns\n\n1. Fetch the oil.\n2. Light from the east.\n');
 put(rt, 'docs/features/the-orchard-map.md', '# The orchard map\n\nA page per tree.\n');
 put(rt, 'FEATURES.md', '# Features\n\n- The orchard map\n- The mill wheel\n');
+// stand-ins for two of the runtime's doors, so the house page has something invented to show
+const door = (rel, toon) => { put(rt, rel, `#!/usr/bin/env bash\ncat <<'EOF'\n${toon}EOF\n`); fs.chmodSync(path.join(rt, rel), 0o755); };
+door('bin/heavy-slot.sh', 'lanes[1]{count,source}:\n  "2","the fleet registry"\nlane[2]{lane,lock,state,pid,name,started,running}:\n  "1","-","held","7","the mill\'s build","2026-12-12T00:00:00Z","4m"\n  "2","-","free","","","",""\n');
+door('bin/model/catalog.sh', 'providers[3]{provider,models}:\n  "example-online","16"\n  "example-local","7"\n  "example-rail","26"\n');
+put(rt, 'bin/agents/figures.sh', `#!/usr/bin/env bash\n[ "$1" = --json ] && echo '{"figures":[{"figure":"smith","name":"The smith","descriptor":"forges what is asked","crafts":["build"],"model":"example-model"}],"projects":[{"id":"orchard","name":"The orchard"}]}'\n`);
+fs.chmodSync(path.join(rt, 'bin/agents/figures.sh'), 0o755);
 console.log(`invented home at ${home}, runtime at ${rt}`);

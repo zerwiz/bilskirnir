@@ -19,6 +19,8 @@ Library writes.
 | Decisions | the decisions ledger: `$YMIR_HOME/state/<id>.decision` (open) and `$YMIR_HOME/state/decisions/` (answered) |
 | Retired branches | `$YMIR_HOME/hodd/data/retired-branches*` |
 | Memory ledger | `$YMIR_HOME/state/ward/mem-ledger.jsonl` |
+| Canary | `$YMIR_HOME/state/canary/` (the last run, the history, the open break) |
+| Gróa's faults | `$YMIR_HOME/state/groa/faults/` |
 | Fix notes, Runbooks, Features | the Ymir runtime's `docs/fixes/`, `docs/runbooks/`, `docs/features/` and `FEATURES.md` |
 | Files the bots made | each bot's own folder on its computer (the Library the hall always had) |
 
@@ -72,6 +74,11 @@ each says *The plane is not running yet*; when it does not answer, *The plane is
 you and each room's health in words; Threads lists and searches the threads with their pull requests. A house room or
 thread (no place) is the operator's alone.
 
+## On the house page
+
+*The house* also shows the heavy lanes (`bin/heavy-slot.sh status`) and the model catalogue
+(`bin/model/catalog.sh --providers`), read from their doors when the page is opened.
+
 ## The API
 
 `GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file),
@@ -88,3 +95,4 @@ Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in 
 - 2026-12-12 — a plan at a glance: status, change log, threads and pull requests.
 - 2026-12-12 — Rooms and Threads in the sidebar.
 - 2026-12-12 — access said on the page, read on every request, failing closed.
+- 2026-12-12 — the canary and Gróa's faults on the shelves; heavy lanes and models on the house page.

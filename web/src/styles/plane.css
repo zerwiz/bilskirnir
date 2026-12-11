@@ -10,7 +10,7 @@
 .plane__title { margin: 0; font-family: var(--ymir-font-head); font-size: 22px; font-weight: 600; }
 .plane__btn { min-height: 44px; padding-inline: var(--ymir-space-3); }
 .plane__btn:focus-visible, .plane__pr:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
-.plane .chat__rooms-btn { width: 44px; height: 44px; }
+.plane .chat__rooms-btn, .house-view .chat__rooms-btn { width: 44px; height: 44px; }
 .plane__inner { max-width: 860px; }
 .plane__section { margin: var(--ymir-space-5) 0 var(--ymir-space-2); font-family: var(--ymir-font-head); font-size: 19px; font-weight: 600; color: var(--color-text-primary); }
 .plane__section:first-child { margin-top: 0; }
