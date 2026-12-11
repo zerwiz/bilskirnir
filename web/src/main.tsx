@@ -10,6 +10,7 @@ import './styles/details.css';
 import './styles/modals.css';
 import './styles/viewer.css';
 import './styles/voice.css';
+import './styles/visual.css';
 // The house cloth, dressed on last (docs/house-cloth.md): the tokens, then the mapping.
 import '@design/tokens.css';
 import './styles/house.css';
