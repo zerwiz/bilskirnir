@@ -14,7 +14,8 @@ const who = (c: { get: (k: 'user') => { email: string } }) => viewerFor(c.get('u
 
 libraryApi.get('/', (c) => {
   const v = who(c);
-  return c.json({ operator: v.operator, start: v.operator ? START_PAGE : null, shelves: shelves(v) });
+  // the realms a reader other than the operator is given, so the page can say what they see and why
+  return c.json({ operator: v.operator, realms: v.operator ? null : [...v.realms].sort(), start: v.operator ? START_PAGE : null, shelves: shelves(v) });
 });
 
 libraryApi.get('/list', (c) => {

@@ -67,7 +67,7 @@ put(home, 'state/D-3.decision', '{"event":"asked","at":"2026-12-10T09:00:00Z","q
 put(home, 'state/decisions/D-2.decision', '{"event":"asked","at":"2026-12-08T09:00:00Z","question":"Paint the mill wheel?"}\n{"event":"answered","at":"2026-12-09T10:00:00Z","answer":"yes, red"}\n');
 put(home, 'hodd/data/retired-branches-2026-12-10-mill.md', '# Retired branches\n\n| Branch | Last commit |\n|---|---|\n| worker/old-wheel | abc1234 |\n');
 put(home, 'hodd/identity/operator.yaml', 'name: The keeper\n');
-put(home, 'hodd/identity/gimle-access.yaml', 'people:\n  - email: guest@example.test\n    companies: { Northwind: member }\n');
+put(home, 'hodd/identity/gimle-access.yaml', 'people:\n  - email: guest@example.test\n    companies: { Northwind: member, Atelier: member }\n');
 
 put(rt, 'docs/fixes/mill/2026-12-02-the-wheel-turns.md', '# The wheel turns\n\nThe axle was dry. It is greased now.\n');
 put(rt, 'docs/runbooks/lighting-the-lanterns.md', '# Lighting the lanterns\n\n1. Fetch the oil.\n2. Light from the east.\n');

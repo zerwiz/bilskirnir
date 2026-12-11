@@ -65,12 +65,16 @@ export function LibraryView() {
             {!query.trim() && <>
             {error && <p className="library__state library__state--down" role="alert">The Library could not be read: {error}</p>}
             {!index && !error && <p className="library__state">Reading the shelves…</p>}
+            {index && <p className="library__who">{index.operator
+              ? 'You read every shelf, as the operator.'
+              : index.realms && index.realms.length
+                ? `You read the plans of ${index.realms.join(', ')}: the places Gimlé’s access list gives you.`
+                : 'Gimlé’s access list gives you no place, so no shelf of the house is open to you.'}</p>}
             {index?.start && (
               <button type="button" className={`library__row library__row--start${open === index.start ? ' is-open' : ''}`} onClick={() => go(index.start)} aria-current={open === index.start || undefined}>
                 <Glyph name="spark" size={16} /> <span>Start here: what we found</span>
               </button>
             )}
-            {index && index.shelves.length === 0 && <p className="library__state">No shelf is open to you. The operator gives places in Gimlé’s access list.</p>}
             {index?.shelves.map((s) => <Shelf key={s.id} shelf={s} open={open} />)}
             <BotsShelf open={open} />
             </>}

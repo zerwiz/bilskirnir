@@ -120,3 +120,4 @@
 .library__chip--open { border-color: var(--ymir-warn); color: var(--ymir-warn); }
 .library__chip--done { border-color: var(--ymir-ok); color: var(--ymir-ok); }
 @media (max-width: 860px) { .library__plan { grid-template-columns: minmax(0, 1fr); } }
+.library__who { margin: 0 var(--ymir-space-2) var(--ymir-space-3); font-size: var(--text-xs); color: var(--ymir-text-2); }

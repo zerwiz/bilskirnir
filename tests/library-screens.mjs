@@ -68,6 +68,7 @@ const scenes = [
     if (s.mobile) await page.screenshot({ path: join(out, `${label}-${s.width}-sidebar.png`) });
     await page.getByRole('button', { name: /^Rooms/ }).click();
     await page.locator('.plane .plane__state, .plane .plane__card').first().waitFor({ timeout: 8000 });
+    await page.waitForTimeout(450); // the drawer's fold
   } },
   { name: 'threads', act: async (page, s) => {
     if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
@@ -131,6 +132,9 @@ const audit = () => {
   return { low, small, nameless, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
 };
 
+// LIBRARY_AS signs in as someone else first (the hall must run with DEV_LOGIN=1); LIBRARY_SCENES picks scenes by name
+const only = (process.env.LIBRARY_SCENES ?? '').split(',').filter(Boolean);
+const chosen = only.length ? scenes.filter((x) => only.includes(x.name)) : scenes;
 let bad = 0;
 for (const s of sizes) {
   const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile, deviceScaleFactor: 1 });
@@ -138,13 +142,17 @@ for (const s of sizes) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(`page error: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
+  if (process.env.LIBRARY_AS) {
+    const r = await ctx.request.post(`${url}/api/auth/dev`, { data: { email: process.env.LIBRARY_AS } });
+    if (!r.ok()) throw new Error(`could not sign in as ${process.env.LIBRARY_AS}: ${r.status()}`);
+  }
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
   if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
   await page.getByRole('button', { name: 'Library' }).click();
   await page.waitForSelector('.library');
   await page.waitForTimeout(1200);
-  for (const scene of scenes) {
+  for (const scene of chosen) {
     await scene.act(page, s);
     const file = join(out, `${label}-${s.width}-${scene.name}.png`);
     await page.screenshot({ path: file });

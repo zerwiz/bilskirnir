@@ -38,6 +38,8 @@ leads anywhere else is not listed and not read.
   shelf.
 - **Anyone else** sees only the plan ledgers of the realms Gimlé's access list (`$YMIR_HOME/hodd/identity/gimle-access.yaml`)
   gives them, matched by place name without case or punctuation, and no house-wide shelf. There is no second list.
+- Both files are read on every request: a change to the list is seen at once, and a list that cannot be read opens
+  nothing. The page says above the shelves what the reader sees and why.
 
 ## How a page is shown
 
@@ -85,3 +87,4 @@ Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in 
 - 2026-12-12 — search over titles, paths and text.
 - 2026-12-12 — a plan at a glance: status, change log, threads and pull requests.
 - 2026-12-12 — Rooms and Threads in the sidebar.
+- 2026-12-12 — access said on the page, read on every request, failing closed.
