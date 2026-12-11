@@ -17,8 +17,8 @@ Library, Send out) drew its own, with its own words for *down* and no busy state
   React only, no store or app import, so Hlidskjalf and Landviði can take the same file.
 - `web/src/styles/house-parts.css`: the cloth's tokens only, mobile first, 44 px targets, the bronze focus ring.
 - `web/src/components/house/HouseGallery.tsx`, mounted at `?gallery` (no hall data behind it).
-- `web/index.html` now loads the cloth's three faces (Cormorant, Newsreader, IBM Plex Mono). The app's own type stays
-  Bot HQ's system stack (`--font-stack`); only the parts and house screens use the faces.
+- The faces come from the vendored cloth (`@design/fonts.css`, #25), not from Google: the parts use
+  `--ymir-font-*`, and the app's own type stays Bot HQ's system stack (`--font-stack`).
 - `tests/house-parts.sh`, run in CI.
 
 ## Proof
