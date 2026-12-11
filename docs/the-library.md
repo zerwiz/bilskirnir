@@ -11,6 +11,7 @@ Library writes.
 | Shelf | Where it reads from |
 |---|---|
 | Plans | every realm's plan ledger in the home: `$YMIR_HOME/svartalfaheim/<realm>/plans/`, `…/projects/<project>/plans/`, `…/workspace/<project>/plans/` |
+| To-do | `$YMIR_HOME/life/personal/me/todo.md` and the voice ledger `$YMIR_HOME/state/voice/todos.jsonl`; the page also says where the live list is (the board, through `/api/todos`) |
 | Docs | `$YMIR_HOME/hodd/docs/` |
 | Council audits | `$YMIR_HOME/hodd/docs/audits/` |
 | Machines' plans | `$YMIR_HOME/hodd/machines/<machine>/plans/` |
@@ -96,3 +97,4 @@ Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in 
 - 2026-12-12 — Rooms and Threads in the sidebar.
 - 2026-12-12 — access said on the page, read on every request, failing closed.
 - 2026-12-12 — the canary and Gróa's faults on the shelves; heavy lanes and models on the house page.
+- 2026-12-12 — the to-do ledger as a shelf (plan 396 rank 6).

@@ -39,6 +39,8 @@ const seg = (p: string) => p.split('/');
 export const SHELVES: Shelf[] = [
   { id: 'plans', label: 'Plans', about: 'every realm’s plan ledger and its plans', base: 'home', house: false, order: 'name',
     patterns: [seg('svartalfaheim/*/plans'), seg('svartalfaheim/*/projects/*/plans'), seg('svartalfaheim/*/workspace/*/plans')] },
+  { id: 'todo', label: 'To-do', about: 'his one list, read where it lies, and the voice ledger beside it', base: 'home', house: true, order: 'name',
+    patterns: [seg('life/personal/me/todo.md'), seg('state/voice/todos.jsonl')] },
   { id: 'docs', label: 'Docs', about: 'the home’s documents', base: 'home', house: true, order: 'name', patterns: [seg('hodd/docs')] },
   { id: 'audits', label: 'Council audits', about: 'each council’s ruling and the build queue', base: 'home', house: true, order: 'recent', patterns: [seg('hodd/docs/audits')] },
   { id: 'machines', label: 'Machines’ plans', about: 'the plans kept per machine', base: 'home', house: true, order: 'name', patterns: [seg('hodd/machines/*/plans')] },

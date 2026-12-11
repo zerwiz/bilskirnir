@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
+import { todosApi, type TodoReport } from '../../lib/configApi';
+import { useConfigUI } from '../../configStore';
 import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryHit, type LibraryIndex, type LibraryPlan, type LibraryShelf } from '../../lib/configApi';
 import { DRAWER_QUERY, useMedia } from '../../lib/media';
 import { useStore, displayName } from '../../store';
@@ -289,6 +291,7 @@ function Reader({ path }: { path: string }) {
         <p className="library__meta"><code>{file.path}</code> · {formatBytes(file.size)} · changed {new Date(file.updated).toLocaleString()}</p>
       </header>
       {isPlanFile(file) && <PlanPanel path={file.path} />}
+      {file.shelf === 'todo' && kindOf(file.name) === 'markdown' && !file.note && <TodoCount body={file.body} />}
       {file.note ? <p className="library__state">{file.note === 'file too large to preview' ? 'This file is over 512 KB, so it is not shown here.' : 'This is not a text file, so it is not shown here.'}</p>
         : kindOf(file.name) === 'markdown' ? <Prose body={file.body} from={file.path} />
         : <Numbered text={kindOf(file.name) === 'json' ? pretty(file.body) : file.body} />}
@@ -450,6 +453,36 @@ function PlanPanel({ path }: { path: string }) {
         )}
       </div>
     </section>
+  );
+}
+
+/** How many items a to-do list holds open and done, counted from its own check boxes. */
+export function countTodo(body: string): { open: number; done: number } {
+  return { open: (body.match(/^\s*[-*] \[ \]/gm) ?? []).length, done: (body.match(/^\s*[-*] \[[xX]\]/gm) ?? []).length };
+}
+
+/**
+ * The file's own count, and where the live list is: rank 6 of plan 396 reads the board first (`/api/todos`), and the
+ * file is the record the board was made from. The page says which one answers, never passing the record off as live.
+ */
+function TodoCount({ body }: { body: string }) {
+  const { open, done } = useMemo(() => countTodo(body), [body]);
+  const [live, setLive] = useState<TodoReport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { todosApi.get().then(setLive, (e) => setError((e as Error).message)); }, []);
+  const toErrands = () => useConfigUI.getState().setView('tasks');
+  return (
+    <div className="library__todo" role="status">
+      <p>This file holds {open === 1 ? 'one item' : `${open} items`} open and {done} done, counted from its check boxes.</p>
+      {error && <p className="library__state--down">The live list could not be asked: {error}</p>}
+      {!live && !error && <p>Asking where the live list is…</p>}
+      {live?.source === 'board' && (
+        <p>The live list is the board: {live.todos.length === 1 ? 'one card' : `${live.todos.length} cards`} open now.{' '}
+          <button type="button" className="link-btn library__btn library__todo-btn" onClick={toErrands}>Open the board’s list beside the errands</button></p>
+      )}
+      {live?.source === 'file' && <p>No board answers{live.reason ? ` (${live.reason})` : ''}, so this file is the list.</p>}
+      {live?.status === 'silent' && <p className="library__state--unset">Neither the board nor the file answers{live.reason ? `: ${live.reason}` : ''}.</p>}
+    </div>
   );
 }
 

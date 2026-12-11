@@ -66,6 +66,19 @@ put(home, 'state/eindri-questions/which-row-first.md', '# Which row first?\n\nTh
 put(home, 'state/D-3.decision', '{"event":"asked","at":"2026-12-10T09:00:00Z","question":"Light the lanterns at dusk or at dark?"}\n');
 put(home, 'state/decisions/D-2.decision', '{"event":"asked","at":"2026-12-08T09:00:00Z","question":"Paint the mill wheel?"}\n{"event":"answered","at":"2026-12-09T10:00:00Z","answer":"yes, red"}\n');
 put(home, 'hodd/data/retired-branches-2026-12-10-mill.md', '# Retired branches\n\n| Branch | Last commit |\n|---|---|\n| worker/old-wheel | abc1234 |\n');
+put(home, 'life/personal/me/todo.md', `# The keeper's list
+
+## Today
+
+- [ ] Water the orchard's second row
+- [ ] Decide the ferry (plan 201)
+
+## This week
+
+- [ ] Oil the mill wheel
+- [x] Mend the north gate
+`);
+put(home, 'state/voice/todos.jsonl', '{"op":"add","id":"v1","text":"Buy lamp oil","at":"2026-12-10T08:00:00Z"}\n');
 put(home, 'hodd/identity/operator.yaml', 'name: The keeper\n');
 put(home, 'hodd/identity/gimle-access.yaml', 'people:\n  - email: guest@example.test\n    companies: { Northwind: member, Atelier: member }\n');
 
@@ -77,6 +90,8 @@ put(rt, 'FEATURES.md', '# Features\n\n- The orchard map\n- The mill wheel\n');
 const door = (rel, toon) => { put(rt, rel, `#!/usr/bin/env bash\ncat <<'EOF'\n${toon}EOF\n`); fs.chmodSync(path.join(rt, rel), 0o755); };
 door('bin/heavy-slot.sh', 'lanes[1]{count,source}:\n  "2","the fleet registry"\nlane[2]{lane,lock,state,pid,name,started,running}:\n  "1","-","held","7","the mill\'s build","2026-12-12T00:00:00Z","4m"\n  "2","-","free","","","",""\n');
 door('bin/model/catalog.sh', 'providers[3]{provider,models}:\n  "example-online","16"\n  "example-local","7"\n  "example-rail","26"\n');
+put(rt, 'bin/records/todo.sh', `#!/usr/bin/env bash\n[ "$1" = list ] && echo '{"cards":[{"card":1,"title":"Water the orchard","state":"Today"},{"card":2,"title":"Oil the mill wheel","state":"This week"},{"card":3,"title":"Mend the north gate","state":"Done"}]}'\n`);
+fs.chmodSync(path.join(rt, 'bin/records/todo.sh'), 0o755);
 put(rt, 'bin/agents/figures.sh', `#!/usr/bin/env bash\n[ "$1" = --json ] && echo '{"figures":[{"figure":"smith","name":"The smith","descriptor":"forges what is asked","crafts":["build"],"model":"example-model"}],"projects":[{"id":"orchard","name":"The orchard"}]}'\n`);
 fs.chmodSync(path.join(rt, 'bin/agents/figures.sh'), 0o755);
 console.log(`invented home at ${home}, runtime at ${rt}`);

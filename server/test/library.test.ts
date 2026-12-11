@@ -33,6 +33,9 @@ function fixture(dir: string) {
   put(home, 'state/decisions/D-2.decision', '{"event":"answered"}\n');
   put(home, 'state/other.status', 'not a shelf\n');
   put(home, 'hodd/data/retired-branches-one.md', '# Retired\n');
+  put(home, 'life/personal/me/todo.md', '# The list\n\n- [ ] water the orchard\n- [x] mend the gate\n');
+  put(home, 'life/personal/me/diary.md', 'not a shelf\n');
+  put(home, 'state/voice/todos.jsonl', '{"op":"add","id":"1","text":"oil the wheel"}\n');
   put(home, 'hodd/identity/operator.yaml', 'name: Someone\n');
   put(home, 'hodd/identity/gimle-access.yaml',
     'people:\n  - email: member@example.test\n    companies: { RealmOne: member }\n  - email: other@example.test\n    companies: {}\n');
@@ -69,7 +72,7 @@ test('the operator reads every shelf in place, and nothing outside them', async 
     const lib = (await hall.call('GET', '/api/library')).body;
     assert.equal(lib.operator, true);
     const ids = lib.shelves.map((s: any) => s.id);
-    assert.deepEqual(ids, ['plans', 'docs', 'audits', 'machines', 'reports', 'questions', 'decisions', 'retired', 'memory', 'canary', 'groa', 'fixes', 'runbooks', 'features']);
+    assert.deepEqual(ids, ['plans', 'todo', 'docs', 'audits', 'machines', 'reports', 'questions', 'decisions', 'retired', 'memory', 'canary', 'groa', 'fixes', 'runbooks', 'features']);
     const plans = lib.shelves.find((s: any) => s.id === 'plans').roots.map((r: any) => [r.path, r.name]);
     assert.deepEqual(plans, [['home/svartalfaheim/realm-one/plans', 'realm-one'], ['home/svartalfaheim/realm-two/projects/tool/plans', 'realm-two · tool']]);
     const memory = lib.shelves.find((s: any) => s.id === 'memory');
@@ -82,6 +85,14 @@ test('the operator reads every shelf in place, and nothing outside them', async 
     assert.match(first.body.body, /First plan/);
     assert.equal((await hall.call('GET', '/api/library/file?path=house/docs/fixes/part/2026-01-01-a-fix.md')).body.body, '# A fix\n');
     assert.equal((await hall.call('GET', '/api/library/file?path=house/FEATURES.md')).status, 200);
+
+    // the to-do ledger, read in place; the folder it sits in is not a shelf
+    const todo = lib.shelves.find((s: any) => s.id === 'todo').roots.map((r: any) => r.path);
+    assert.deepEqual(todo, ['home/life/personal/me/todo.md', 'home/state/voice/todos.jsonl']);
+    assert.match((await hall.call('GET', '/api/library/file?path=home/life/personal/me/todo.md')).body.body, /water the orchard/);
+    assert.equal((await hall.call('GET', '/api/library/file?path=home/life/personal/me/diary.md')).status, 404);
+    assert.equal((await hall.call('GET', '/api/library/list?path=home/life/personal/me')).status, 404);
+    assert.equal((await hall.call('GET', '/api/library/search?q=orchard')).body.hits[0].path, 'home/life/personal/me/todo.md');
 
     // refused: off the shelves, the secrets, dot-dot, links that lead out, and the vault-shaped names
     for (const p of ['home/svartalfaheim/realm-one/notes/private.md', `home/${KEY}`, 'home/state/other.status',
@@ -231,7 +242,7 @@ test('anyone else sees only the realms Gimlé’s access list gives them', async
     assert.deepEqual(lib.shelves[0].roots.map((r: any) => r.path), ['home/svartalfaheim/realm-one/plans']);
     assert.equal((await as(member, '/api/library/file?path=home/svartalfaheim/realm-one/plans/001-first.md')).status, 200);
     for (const p of ['home/svartalfaheim/realm-two/projects/tool/plans/002-second.md', 'home/hodd/docs/start.md',
-      'home/state/eindri-reports/report.md', 'house/docs/runbooks/run.md', 'home/svartalfaheim/realm-one/plans/sneak.md']) {
+      'home/state/eindri-reports/report.md', 'house/docs/runbooks/run.md', 'home/life/personal/me/todo.md', 'home/svartalfaheim/realm-one/plans/sneak.md']) {
       assert.equal((await as(member, `/api/library/file?path=${encodeURIComponent(p)}`)).status, 404, p);
     }
     const listed = (await as(member, '/api/library/list?path=home/svartalfaheim/realm-one/plans')).body.entries.map((e: any) => e.name);

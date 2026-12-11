@@ -52,6 +52,11 @@ const scenes = [
     await page.locator('.library__plan').waitFor({ timeout: 8000 });
     await page.locator('.library__plan-cell--wide .library__state, .library__plan-threads').first().waitFor({ timeout: 8000 });
   } },
+  { name: 'todo', act: async (page) => {
+    await page.evaluate(() => { location.hash = `#library=${encodeURIComponent('home/life/personal/me/todo.md')}`; });
+    await page.locator('.library__todo').waitFor({ timeout: 8000 });
+    await page.getByText(/The live list is the board|so this file is the list|Neither the board nor the file/).waitFor({ timeout: 50000 });
+  } },
   { name: 'search', act: async (page, s) => {
     if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
     await page.getByLabel('Search the Library').fill(process.env.LIBRARY_SEARCH ?? 'plan');
