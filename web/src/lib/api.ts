@@ -41,6 +41,8 @@ export const api = {
   // the house's draft block (plan 259 track D): his edit back to the agent, the letters gate, or closed unsent
   draftEdit: (botId: string, seq: number, d: { text: string; subject?: string; to?: string }) => req<{ ok: true }>('POST', `/hands/drafts/${botId}/${seq}/edit`, d),
   draftHand: (botId: string, seq: number, d: { text: string; subject?: string; to?: string }) => req<{ ok: boolean; said: string }>('POST', `/hands/drafts/${botId}/${seq}/hand`, d),
+  /** A path named in a reply, as the Files tab shows it (plan 259 track D, item 6). */
+  handsFile: (botId: string, path: string) => req<HandsFile>('GET', `/hands/file?bot=${encodeURIComponent(botId)}&path=${encodeURIComponent(path)}`),
   draftDiscard: (botId: string, seq: number) => req<{ ok: true }>('POST', `/hands/drafts/${botId}/${seq}/discard`),
   answer: (id: string, seq: number, answer: string) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/answer`, { answer }),
   dismiss: (id: string, seq: number) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/dismiss`),
@@ -66,4 +68,16 @@ export function openPopup(url: string) {
   const left = window.screenX + (window.outerWidth - w) / 2;
   const top = window.screenY + (window.outerHeight - h) / 2;
   return window.open(url, 'grokbot-connect', `width=${w},height=${h},left=${left},top=${top}`);
+}
+
+export interface HandsFile {
+  path: string;
+  where?: 'shelf' | 'home' | 'hands';
+  state: 'ok' | 'refused' | 'missing' | 'down';
+  kind?: 'text' | 'markdown' | 'image' | 'binary';
+  size?: number;
+  body?: string;
+  src?: string;
+  note?: string;
+  error?: string;
 }

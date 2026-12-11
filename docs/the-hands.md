@@ -42,3 +42,22 @@ Nothing in the hall sends a letter.
 | 1440 | 390 |
 |---|---|
 | ![Draft block at 1440](img/hands/draft-1440.png) | ![Draft blocks at 390](img/hands/draft-390-more.png) |
+
+## Files and pictures from a path
+
+A reply may name a file by its absolute path. A picture (`![name](/path/to/page.png)`) is drawn small in the reply;
+a link to a path opens in the right sidebar's **Files** tab: text with line numbers, Markdown set, a picture drawn.
+
+The hall reads from three places only, each with its own reader:
+
+- the agent's own shelf on its computer (`/root/grokbot/files/<agent>/…`), as *The shelf* reads it;
+- the home, through **Skrymir** (Hlidskjalf's file door on loopback), never a second reader of the home; a link that
+  leads out of the home is not followed, and a picture in the home is not shown (Skrymir reads text);
+- the hands' own pictures (a page or a screen the agent's hands took), kept beside the hall's data.
+
+Anything else says *Not shown*, with the path. When Skrymir does not answer, the tab says so and names its address.
+
+| 1440 | 390 |
+|---|---|
+| ![A picture in a reply](img/hands/files-1440-reply.png) | ![The picture in Files](img/hands/files-390-image.png) |
+| ![A home document in Files](img/hands/files-1440-markdown.png) | ![Not shown](img/hands/files-390-refused.png) |

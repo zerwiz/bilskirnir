@@ -50,6 +50,12 @@ export function injectFixtures() {
     row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'kim@example.com', subject: 'Thank you', text: 'Thank you for the help today.', approvalId: 'fx_drf3', status: 'handed', gate: 'handed 20261212-0715-thank-you — shown to the operator for a yes or no' }, 44_500),
     row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'lee@example.com', subject: 'Notes', text: 'The notes from Tuesday.', approvalId: 'fx_drf4', status: 'pending', gate: 'Not handed: nothing to do — the business desk is not set up on this machine' }, 44_000),
 
+    // Paths in a reply (plan 259 track D, item 6): ?fixtures=idle&root=<the hall's data folder> names real files there.
+    ...(new URLSearchParams(location.search).get('root') ? (() => {
+      const root = new URLSearchParams(location.search).get('root')!;
+      return [row('message', { type: 'message', role: 'assistant', text: `Here is the page as it stood:\n\n![The orchard page](${root}/hands/${botId}/page.png)\n\nThe plan it follows is [the start page](${root}/ymirhome/hodd/docs/start.md), and my notes are in [steps.txt](${root}/hands/${botId}/steps.txt). This one is not mine to show: [the password file](/etc/passwd).` }, 43_500)];
+    })() : []),
+
     // A finished turn: seven steps between the request and the answer, 2m 10s apart.
     at('message', { type: 'message', role: 'user', text: 'Did Alex ever reply about the seat cap? Check my inbox and the shared pricing sheet.' }, 400_000),
     step('GMAIL_FETCH_EMAILS', 'Searching Gmail', 'done', 392_000, { args: { query: 'from:alex seat cap', max_results: 10 }, summary: '3 threads' }),

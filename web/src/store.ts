@@ -22,6 +22,10 @@ interface State {
   sseConnected: boolean;
 
   detailsOpen: boolean;
+  /** The right sidebar's tab (plan 259 §15.10): Activity, Errands, the shelf, Files, Preview. */
+  detailsTab: 'activity' | 'tasks' | 'library' | 'files' | 'preview';
+  /** The file the Files tab shows: an absolute path named in a reply. */
+  filePath: string | null;
   sidebarCollapsed: boolean;
   /** Narrow screens only: the rooms list slides in as a drawer. Never remembered. */
   drawerOpen: boolean;
@@ -67,6 +71,8 @@ export const useStore = create<State>((set, get) => ({
   sseConnected: false,
   // On a narrow screen the details are an overlay, so they open closed and the choice is not remembered.
   detailsOpen: isWide() && lsGet(LS_DETAILS) !== '0',
+  detailsTab: 'activity',
+  filePath: null,
   sidebarCollapsed: lsGet(LS_SIDEBAR) === '1',
   drawerOpen: false,
   modal: null,
@@ -205,4 +211,9 @@ export const displayName = (b: Pick<Bot, 'name' | 'label'>) => (b.label ? `${b.n
 
 export function useSelectedBot(): Bot | undefined {
   return useStore((s) => s.bots.find((b) => b.id === s.selectedBotId));
+}
+
+/** Open a path named in a reply in the right sidebar's Files tab. */
+export function openFile(path: string) {
+  useStore.getState().set({ detailsOpen: true, detailsTab: 'files', filePath: path });
 }

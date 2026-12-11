@@ -8,6 +8,9 @@ import { requireUser, type AuthVars } from './lib/auth.js';
 import { ymirRuntime } from './lib/ymir.js';
 import { appendRow, emitBot, getRow, updateRow } from './store.js';
 import { enqueue } from './agent/loop.js';
+import { LIBRARY_ROOT } from './agent/tools.js';
+import { box } from './box.js';
+import { env } from './env.js';
 
 /**
  * /api/hands — the agent's hands (plan 259 §15.9 track D).
@@ -91,4 +94,105 @@ handsApi.post('/drafts/:bot/:seq/hand', async (c) => {
   updateRow(d.bot.id, d.row.seq, { ...d.card, ...e, status: r.handed ? 'handed' : d.card.status, gate: r.handed ? r.said : `Not handed: ${r.said}` });
   if (r.handed) enqueue(d.bot.id, { type: 'user', text: `[He handed your draft to the letters gate${e.text !== d.card.text ? ', with his edits' : ''}. It is shown to him there and sent only on his yes. Do not send it yourself.]` });
   return c.json({ ok: r.handed, said: r.said }, r.handed ? 200 : 502);
+});
+
+// ---------- files: a path in a reply, opened in the Files tab ----------
+//
+// A reply may name a file by its absolute path (an image, a report). The hall shows it inline or in the right
+// sidebar's Files tab, read from one of three places only, each by its own reader:
+//   - the agent's own shelf on its computer (/root/grokbot/files/<agent>/…), as the Library reads it;
+//   - the home, through Skrymir (Hlidskjalf's /api/file on loopback), never a second reader of the home;
+//   - the hands' own pictures (a browser page or a screen the agent's hands took), kept beside the hall's data.
+// Anything else is refused by name. Links are followed before a path is checked.
+
+export const handsDir = () => path.join(path.dirname(env.dbPath), 'hands');
+const skrymir = () => (process.env.BILSKIRNIR_SKRYMIR_URL ?? `http://127.0.0.1:${process.env.HLIDSKJALF_PORT ?? 3889}`).replace(/\/+$/, '');
+const homeDir = () => process.env.YMIR_HOME || path.join(os.homedir(), 'Documents', 'ymirhome');
+const IMAGE: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const MAX_FILE = 4 * 1024 * 1024;
+const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+
+type Where = 'shelf' | 'home' | 'hands';
+interface Found { where: Where; full: string; rel: string }
+
+/** Where an absolute path lives, or null when the hall does not read there. Plain text checks only; links are followed by each reader. */
+function place(botId: string, raw: string): Found | null {
+  const p = path.posix.normalize(String(raw ?? '').trim());
+  if (!p.startsWith('/') || /[\0\n\r]/.test(p) || p.split('/').includes('..')) return null;
+  const shelf = `${LIBRARY_ROOT}/${botId}/`;
+  if (p.startsWith(shelf)) return { where: 'shelf', full: p, rel: p.slice(shelf.length) };
+  const hands = path.join(handsDir(), botId) + '/';
+  if (p.startsWith(hands)) return { where: 'hands', full: p, rel: p.slice(hands.length) };
+  const home = homeDir().replace(/\/+$/, '') + '/';
+  if (p.startsWith(home)) return { where: 'home', full: p, rel: p.slice(home.length) };
+  return null;
+}
+
+/** Bytes from the agent's shelf or the hands' pictures; links followed, then the real path checked against its root. */
+async function bytesOf(botId: string, f: Found): Promise<Buffer | null> {
+  if (f.where === 'hands' || (f.where === 'shelf' && box.local)) {
+    const root = f.where === 'hands' ? path.join(handsDir(), botId) : `${LIBRARY_ROOT}/${botId}`;
+    try {
+      const real = fs.realpathSync(f.full);
+      if (!real.startsWith(fs.realpathSync(root) + '/') || !fs.statSync(real).isFile() || fs.statSync(real).size > MAX_FILE) return null;
+      return fs.readFileSync(real);
+    } catch { return null; }
+  }
+  if (f.where !== 'shelf') return null;
+  const root = `${LIBRARY_ROOT}/${botId}`;
+  const r = await box.bash(`root=$(realpath -e ${shq(root)}) && f=$(realpath -e ${shq(f.full)}) && case "$f" in "$root"/*) [ -f "$f" ] && [ $(stat -c %s "$f") -le ${MAX_FILE} ] && base64 -w0 "$f" ;; *) exit 3 ;; esac`, 60).catch(() => null);
+  return r && r.exit_code === 0 ? Buffer.from(r.output.trim(), 'base64') : null;
+}
+
+const notShown = (p: string) => `Not shown: ${p} is outside what the hall reads (this agent's shelf, the home through Skrymir, the hands' own pictures).`;
+
+/** What a path is, for the Files tab: text (with its body), an image (with its address), or why it is not shown. */
+handsApi.get('/file', async (c) => {
+  const bot = ownBot(c.get('user').id, c.req.query('bot') ?? '');
+  if (!bot) return c.json({ error: 'not found' }, 404);
+  const asked = c.req.query('path') ?? '';
+  const f = place(bot.id, asked);
+  if (!f) return c.json({ path: asked, state: 'refused', error: notShown(asked) });
+  const ext = path.extname(f.full).toLowerCase();
+  const raw = `/api/hands/file/raw?bot=${encodeURIComponent(bot.id)}&path=${encodeURIComponent(f.full)}`;
+  if (f.where === 'home') {
+    if (IMAGE[ext]) return c.json({ path: f.full, where: f.where, state: 'refused', error: 'Skrymir reads the home as text; a picture in the home is not shown here.' });
+    // the link check Skrymir does not make: the real path must stay in the home
+    try {
+      const real = fs.realpathSync(f.full);
+      if (!real.startsWith(fs.realpathSync(homeDir()) + '/')) return c.json({ path: f.full, state: 'refused', error: notShown(f.full) });
+    } catch { return c.json({ path: f.full, where: f.where, state: 'missing', error: 'No such file in the home.' }); }
+    try {
+      const r = await fetch(`${skrymir()}/api/file?path=${encodeURIComponent(f.rel)}`, { signal: AbortSignal.timeout(5000) });
+      const j: any = await r.json();
+      if (j.error) return c.json({ path: f.full, where: f.where, state: 'refused', error: `Skrymir: ${j.error}` });
+      return c.json({ path: f.full, where: f.where, state: 'ok', kind: /\.(md|markdown)$/i.test(f.full) ? 'markdown' : 'text', size: j.size, body: j.body ?? '', note: j.note });
+    } catch (e: any) {
+      return c.json({ path: f.full, where: f.where, state: 'down', error: `Skrymir does not answer at ${skrymir()} (${e?.cause?.code ?? e?.name ?? 'no answer'}). Start Hlidskjalf to read the home.` });
+    }
+  }
+  if (IMAGE[ext]) return c.json({ path: f.full, where: f.where, state: 'ok', kind: 'image', src: raw });
+  const buf = await bytesOf(bot.id, f);
+  if (!buf) return c.json({ path: f.full, where: f.where, state: 'missing', error: 'No such file there, or it is too large to show (4 MB).' });
+  if (buf.subarray(0, 8000).includes(0)) return c.json({ path: f.full, where: f.where, state: 'ok', kind: 'binary', size: buf.length, src: raw });
+  return c.json({ path: f.full, where: f.where, state: 'ok', kind: /\.(md|markdown)$/i.test(f.full) ? 'markdown' : 'text', size: buf.length, body: buf.toString('utf8').slice(0, 512 * 1024) });
+});
+
+/** The bytes of an image (or a file to download) from the agent's shelf or the hands' pictures. Never from the home. */
+handsApi.get('/file/raw', async (c) => {
+  const bot = ownBot(c.get('user').id, c.req.query('bot') ?? '');
+  if (!bot) return c.json({ error: 'not found' }, 404);
+  const f = place(bot.id, c.req.query('path') ?? '');
+  if (!f || f.where === 'home') return c.json({ error: 'not shown' }, 404);
+  const buf = await bytesOf(bot.id, f);
+  if (!buf) return c.json({ error: 'not found' }, 404);
+  const type = IMAGE[path.extname(f.full).toLowerCase()];
+  return c.body(new Uint8Array(buf), 200, {
+    'content-type': type ?? 'application/octet-stream',
+    ...(type ? {} : { 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(f.full))}` }),
+    'x-content-type-options': 'nosniff',
+    // an SVG opened on its own runs nothing and reaches nothing
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+    'cache-control': 'private, max-age=60',
+  });
 });
