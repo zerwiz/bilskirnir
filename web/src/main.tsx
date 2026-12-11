@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { HouseGallery } from './components/house/HouseGallery';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/shell.css';
@@ -14,6 +15,7 @@ import './styles/voice.css';
 import '@design/tokens.css';
 import './styles/house.css';
 import './styles/screens.css';
+import './styles/house-parts.css';
 // @ts-expect-error — plain JS module from the design system; its types live beside it in ember.d.ts
 import { startEmbers } from '@design/ember.js';
 
@@ -26,6 +28,7 @@ startEmbers(hearth);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {/* ?gallery shows the shared parts in every state (plan 259 §15.15), with no hall behind them */}
+    {new URLSearchParams(location.search).has('gallery') ? <HouseGallery /> : <App />}
   </StrictMode>,
 );
