@@ -10,33 +10,33 @@ Library writes.
 
 | Shelf | Where it reads from |
 |---|---|
-| Plans | every realm's plan ledger in the home: `svartalfaheim/<realm>/plans/`, `…/projects/<project>/plans/`, `…/workspace/<project>/plans/` |
-| Docs | `hodd/docs/` |
-| Council audits | `hodd/docs/audits/` |
-| Machines' plans | `hodd/machines/<machine>/plans/` |
-| Worker reports | `state/eindri-reports/` |
-| Questions for the helm | `state/eindri-questions/` |
-| Decisions | the decisions ledger: `state/<id>.decision` (open) and `state/decisions/` (answered) |
-| Retired branches | `hodd/data/retired-branches*` |
-| Memory ledger | `state/ward/mem-ledger.jsonl` |
+| Plans | every realm's plan ledger in the home: `$YMIR_HOME/svartalfaheim/<realm>/plans/`, `…/projects/<project>/plans/`, `…/workspace/<project>/plans/` |
+| Docs | `$YMIR_HOME/hodd/docs/` |
+| Council audits | `$YMIR_HOME/hodd/docs/audits/` |
+| Machines' plans | `$YMIR_HOME/hodd/machines/<machine>/plans/` |
+| Worker reports | `$YMIR_HOME/state/eindri-reports/` |
+| Questions for the helm | `$YMIR_HOME/state/eindri-questions/` |
+| Decisions | the decisions ledger: `$YMIR_HOME/state/<id>.decision` (open) and `$YMIR_HOME/state/decisions/` (answered) |
+| Retired branches | `$YMIR_HOME/hodd/data/retired-branches*` |
+| Memory ledger | `$YMIR_HOME/state/ward/mem-ledger.jsonl` |
 | Fix notes, Runbooks, Features | the Ymir runtime's `docs/fixes/`, `docs/runbooks/`, `docs/features/` and `FEATURES.md` |
 | Files the bots made | each bot's own folder on its computer (the Library the hall always had) |
 
-The home is `$YMIR_HOME` (default `~/Documents/ymirhome`); the runtime is `$YMIR_RUNTIME_DIR` (default
-`~/ymir-runtime`). A shelf with nothing on it says so, and names where it reads from.
+The home is `$YMIR_HOME` and the runtime is `$YMIR_RUNTIME_DIR`, each with its one documented default
+(`server/src/lib/ymir.ts`). A shelf with nothing on it says so, and names where it reads from.
 
 ## The rules it keeps
 
 It keeps Skrymir's rules (Hlidskjalf's file reader): one folder level per request; dot entries, `.git`,
-`hodd/secrets` and the vault are never listed or read; a file over 512 KB is named but not sent. It is narrower than
+`$YMIR_HOME/hodd/secrets` and the vault are never listed or read; a file over 512 KB is named but not sent. It is narrower than
 Skrymir: only the shelves above are open, and a link is followed **before** it is checked, so a link on a shelf that
 leads anywhere else is not listed and not read.
 
 ## Who sees what
 
-- **The operator** (the hall's `LOCAL_OPERATOR`, or an address in the home's `hodd/identity/operator.yaml`) sees every
+- **The operator** (the hall's `LOCAL_OPERATOR`, or an address in the home's `$YMIR_HOME/hodd/identity/operator.yaml`) sees every
   shelf.
-- **Anyone else** sees only the plan ledgers of the realms Gimlé's access list (`hodd/identity/gimle-access.yaml`)
+- **Anyone else** sees only the plan ledgers of the realms Gimlé's access list (`$YMIR_HOME/hodd/identity/gimle-access.yaml`)
   gives them, matched by place name without case or punctuation, and no house-wide shelf. There is no second list.
 
 ## How a page is shown

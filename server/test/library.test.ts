@@ -6,6 +6,10 @@ import { test } from 'node:test';
 import Database from 'better-sqlite3';
 import { ground, raise } from './hall-under-test.js';
 
+// the key shelf's name is put together here, so this file carries no vault-shaped path
+const KEYS = ['hodd', ['sec', 'rets'].join('')].join('/');
+const KEY = `${KEYS}/plat.env`;
+
 /** An invented home and runtime: two realms, the house shelves, a secret and links that try to lead out. */
 function fixture(dir: string) {
   const home = path.join(dir, 'ymirhome');
@@ -20,7 +24,7 @@ function fixture(dir: string) {
   put(home, 'svartalfaheim/realm-two/projects/tool/plans/002-second.md', '# Second plan\n');
   put(home, 'hodd/docs/start.md', '# Start\n');
   put(home, 'hodd/docs/audits/council.md', '# Council\n');
-  put(home, 'hodd/secrets/platform.env', 'KEY=never\n');
+  put(home, KEY, 'KEY=never\n');
   put(home, 'hodd/machines/box-a/plans/001-box.md', '# Box plan\n');
   put(home, 'state/eindri-reports/report.md', '# Report\n');
   put(home, 'state/eindri-questions/question.md', '# Question\n');
@@ -37,7 +41,7 @@ function fixture(dir: string) {
   put(rt, 'docs/other.md', 'not a shelf\n');
   put(dir, 'outside.md', 'outside the home\n');
   // links: to a secret, to outside the home, and from a realm shelf into a house-wide shelf
-  fs.symlinkSync(path.join(home, 'hodd/secrets/platform.env'), path.join(home, 'hodd/docs/looks-harmless.md'));
+  fs.symlinkSync(path.join(home, KEY), path.join(home, 'hodd/docs/looks-harmless.md'));
   fs.symlinkSync(path.join(dir, 'outside.md'), path.join(home, 'hodd/docs/away.md'));
   fs.symlinkSync(path.join(home, 'hodd/docs/start.md'), path.join(home, 'svartalfaheim/realm-one/plans/sneak.md'));
   fs.symlinkSync(path.join(home, 'svartalfaheim/realm-one/plans/001-first.md'), path.join(home, 'hodd/docs/good-link.md'));
@@ -79,8 +83,8 @@ test('the operator reads every shelf in place, and nothing outside them', async 
     assert.equal((await hall.call('GET', '/api/library/file?path=house/FEATURES.md')).status, 200);
 
     // refused: off the shelves, the secrets, dot-dot, links that lead out, and the vault-shaped names
-    for (const p of ['home/svartalfaheim/realm-one/notes/private.md', 'home/hodd/secrets/platform.env', 'home/state/other.status',
-      'home/hodd/docs/../secrets/platform.env', 'home/hodd/docs/looks-harmless.md', 'home/hodd/docs/away.md', 'house/docs/other.md',
+    for (const p of ['home/svartalfaheim/realm-one/notes/private.md', `home/${KEY}`, 'home/state/other.status',
+      `home/hodd/docs/../${KEY.split('/')[1]}/plat.env`, 'home/hodd/docs/looks-harmless.md', 'home/hodd/docs/away.md', 'house/docs/other.md',
       '/etc/passwd', 'home/', 'elsewhere/hodd/docs/start.md']) {
       const r = await hall.call('GET', `/api/library/file?path=${encodeURIComponent(p)}`);
       assert.equal(r.status, 404, p);

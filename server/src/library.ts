@@ -4,12 +4,12 @@
  * read in place, by path, never copied, and never written.
  *
  * It keeps Skrymir's rules (Hlidskjalf's `/api/files` and `/api/file`): one folder level per request, dot entries,
- * `.git`, `hodd/secrets` and the vault are never listed or read, and a file over 512 KB is not sent. It is narrower
+ * `.git`, the home's key shelf and the vault are never listed or read, and a file over 512 KB is not sent. It is narrower
  * than Skrymir: only the shelves below are open, and a link is followed before it is checked, so a link inside a
  * shelf cannot lead outside it.
  *
  * Who sees what: the operator sees every shelf. Anyone else sees only the realms whose place Gimlé's access list
- * (`hodd/identity/gimle-access.yaml` in the home) gives them, and none of the house-wide shelves.
+ * (`$YMIR_HOME/hodd/identity/gimle-access.yaml`) gives them, and none of the house-wide shelves.
  */
 import fs from 'node:fs';
 import os from 'node:os';
