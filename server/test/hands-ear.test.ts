@@ -16,6 +16,10 @@ process.env.BILSKIRNIR_WHISPER_CLI = '/opt/whisper/whisper-cli';
 process.env.BILSKIRNIR_WHISPER_MODEL = '/opt/whisper/ggml-small.bin';
 const ear = path.join(dir, 'ear.sh');
 process.env.BILSKIRNIR_EAR = ear;
+// a stand-in ffmpeg (CI has none): it writes the recording it is given to the wav it is asked for
+const ffmpeg = path.join(dir, 'ffmpeg');
+fs.writeFileSync(ffmpeg, '#!/usr/bin/env bash\nout="${@: -1}"; cat > "$out"\n', { mode: 0o755 });
+if (!process.env.HANDS_REAL_EAR) process.env.BILSKIRNIR_FFMPEG = ffmpeg;
 const { whisperTranscribe } = await import('../src/voice-house.js');
 const speech = fs.readFileSync(path.resolve(import.meta.dirname, '../../tests/ask-weather.wav'));
 
