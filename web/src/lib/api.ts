@@ -87,7 +87,7 @@ export interface HandsFile {
 export interface HandsStep { n: number; action: string; target: string; ok: boolean; at: number; said?: string }
 export interface HandsPreview {
   state: 'none' | 'live' | 'closed';
-  kind?: 'browser';
+  kind?: 'browser' | 'desktop';
   url?: string;
   title?: string;
   at?: number;

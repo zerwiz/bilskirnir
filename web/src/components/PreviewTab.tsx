@@ -7,7 +7,8 @@ import { api, type HandsPreview } from '../lib/api';
 import { useStore } from '../store';
 
 const ago = (t?: number) => { if (!t) return ''; const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`; };
-const VERB: Record<string, string> = { open: 'Opened', snapshot: 'Read the elements', click: 'Clicked', fill: 'Filled', type: 'Typed into', press: 'Pressed', scroll: 'Scrolled', back: 'Went back', forward: 'Went forward', reload: 'Reloaded', read: 'Read the text', close: 'Closed the browser' };
+const VERB: Record<string, string> = { open: 'Opened', snapshot: 'Read the elements', click: 'Clicked', fill: 'Filled', type: 'Typed into', press: 'Pressed', scroll: 'Scrolled', back: 'Went back', forward: 'Went forward', reload: 'Reloaded', read: 'Read the text', close: 'Closed the browser',
+  list: 'Listed the windows', shot: 'Looked at', focus: 'Focused', paste: 'Pasted into', key: 'Pressed' };
 
 export function PreviewTab({ bot }: { bot: Bot }) {
   const version = useStore((s) => s.handsVersion[bot.id] ?? 0);
@@ -23,20 +24,20 @@ export function PreviewTab({ bot }: { bot: Bot }) {
   if (!p) return <div className="preview-tab__state" aria-busy="true">Opening…</div>;
   const ungrant = async (site: string) => { await api.handsUngrant(bot.id, site); setP({ ...p, signedInOn: p.signedInOn.filter((s) => s !== site) }); };
   return (
-    <section className="preview-tab" aria-label="What the browser sees">
+    <section className="preview-tab" aria-label={p.kind === 'desktop' ? 'What the desktop hand sees' : 'What the browser sees'}>
       {p.state === 'none' ? (
-        <div className="preview-tab__state">The browser has not been used in this conversation. When {bot.name} opens a page, it is drawn here after every step.</div>
+        <div className="preview-tab__state">Nothing to show yet. When {bot.name} opens a page in the browser, or drives your desktop after you hand it over, what it sees is drawn here after every step.</div>
       ) : (
         <>
           <div className="preview-tab__bar">
-            <span className={`preview-tab__lock${p.signedIn ? ' is-signed-in' : ''}`}>{p.signedIn ? 'Signed in' : 'Clean browser'}</span>
+            <span className={`preview-tab__lock${p.signedIn || p.kind === 'desktop' ? ' is-signed-in' : ''}`}>{p.kind === 'desktop' ? 'Your desktop' : p.signedIn ? 'Signed in' : 'Clean browser'}</span>
             <span className="preview-tab__url" title={p.url}>{p.state === 'closed' ? 'Closed' : p.url}</span>
           </div>
           {p.title && <div className="preview-tab__title">{p.title}</div>}
-          {p.shot ? <img className="preview-tab__shot" src={p.shot} alt={`The page as ${bot.name} sees it${p.title ? `: ${p.title}` : ''}`} /> : <div className="preview-tab__state">No picture of the page yet.</div>}
+          {p.shot ? <img className="preview-tab__shot" src={p.shot} alt={p.kind === 'desktop' ? `The window ${p.url} as ${bot.name} sees it` : `The page as ${bot.name} sees it${p.title ? `: ${p.title}` : ''}`} /> : <div className="preview-tab__state">No picture of the page yet.</div>}
           <div className="preview-tab__meta">Drawn {ago(p.at)}</div>
           {p.error && <div className="preview-tab__state is-refused" role="status">The last step failed: {p.error}</div>}
-          <ol className="preview-tab__steps" aria-label="The browser's steps">
+          <ol className="preview-tab__steps" aria-label={p.kind === 'desktop' ? 'The desktop hand\'s steps' : 'The browser\'s steps'}>
             {(p.steps ?? []).slice().reverse().map((s) => (
               <li key={s.n} className={s.ok ? '' : 'is-failed'}>
                 <span className="preview-tab__n">{s.n}</span>

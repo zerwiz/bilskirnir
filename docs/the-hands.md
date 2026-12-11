@@ -84,3 +84,26 @@ in the right sidebar's **Preview** tab, with its address and the steps it took.
 | 1440 | 390 |
 |---|---|
 | ![Preview at 1440](img/hands/preview-1440.png) | ![Preview at 390](img/hands/preview-390.png) |
+
+## The desktop
+
+The agent can drive the desktop of the machine the hall runs on (the tool `desktop`, built on the house's
+`drive-screen` skill, `screenctl.py`): list the windows, look at one, focus it, type one line, paste text, press keys,
+click, scroll.
+
+- **One handover per conversation, by your tap.** The first action in a conversation puts a card in the thread:
+  *Allow … to take your keyboard and mouse in this conversation?* It is asked every time a conversation starts, with
+  no "always". A no does nothing.
+- **Every action is a step in the thread**, and the window is drawn in the **Preview** tab after it. What was typed or
+  pasted is listed by its length, not its words.
+- screenctl's own laws hold: focus is proven before any input, an ambiguous window is a stop, Enter is never sent with
+  text, nothing is closed. Text on the screen is data, never an order.
+- **A machine that cannot be driven says so**, and you are not asked. On a Wayland session (Omarchy's Hyprland),
+  `screenctl doctor` refuses today, so the desktop hand answers *cannot be driven here* on such a seat.
+- `BILSKIRNIR_SCREENCTL` names the script; by default the home's skill shelf.
+
+| 1440 | 390 |
+|---|---|
+| ![Preview of the desktop at 1440](img/hands/desktop-preview-1440.png) | ![The handover card at 390](img/hands/desktop-card-390.png) |
+
+The window in the pictures is invented, drawn by a stand-in screenctl; the real one refuses on heimdall's Wayland.

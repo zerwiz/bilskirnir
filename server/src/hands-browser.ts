@@ -29,10 +29,12 @@ export const BROWSER_ACTIONS = ['open', 'snapshot', 'click', 'fill', 'type', 'pr
 export type BrowserAction = typeof BROWSER_ACTIONS[number];
 
 export interface Step { n: number; action: string; target: string; ok: boolean; at: number; said?: string }
-export interface Preview { kind: 'browser'; url: string; title: string; at: number; shot: string | null; signedIn: boolean; steps: Step[]; error?: string }
+export interface Preview { kind: 'browser' | 'desktop'; url: string; title: string; at: number; shot: string | null; signedIn: boolean; steps: Step[]; error?: string }
 
 const previews = new Map<string, Preview>();
 export const previewOf = (botId: string) => previews.get(botId) ?? null;
+/** The desktop hand shares the Preview tab: the last thing either hand saw is drawn. */
+export const setPreview = (botId: string, p: Preview) => previews.set(botId, p);
 
 const bin = () => process.env.BILSKIRNIR_AGENT_BROWSER || 'agent-browser';
 const signedInProfile = () => (process.env.BILSKIRNIR_BROWSER_SIGNED_IN_PROFILE ?? '').trim();
