@@ -172,3 +172,22 @@ export const libraryApi = {
   search: (words: string) => req<{ hits: LibraryHit[]; scanned: number; total: number; partial: boolean }>('GET', `/library/search?q=${q(words)}`),
   resolve: (refs: string[], from: string) => req<{ found: Record<string, string> }>('POST', '/library/resolve', { refs, from }),
 };
+
+/** The plane (plan 259 §15.10), read through track B's contract; cut by place on the server. */
+export type PlaneState = 'live' | 'not-set' | 'down';
+export interface PlaneRoom {
+  id: string; title: string; kind: string; place: string | null; project: string | null;
+  schedule?: { human?: string } | null; paused: boolean; pause_reason: string | null; next_due_at: string | null;
+  last_success_at: string | null; stale: boolean; consecutive_failures: number; open_threads: number; running_threads: number; seat?: string | null;
+}
+export interface PlaneNeed { id: string; kind: string; thread_id: string | null; room_id: string | null; sentence: string; since: string | null }
+export interface PlaneThread {
+  id: string; room_id: string | null; title: string; place: string | null; state: string; reason: string | null;
+  verdict: { what: string; todo: string } | null; updated_at: string | null; purpose: string | null; progress: number | null;
+  seat: string | null; activity: string | null; pr: { number: number; url: string; state: string; checks?: string } | null;
+}
+export const planeApi = {
+  status: () => req<{ state: PlaneState; why?: string; version?: string | null }>('GET', '/plane/status'),
+  rooms: () => req<{ state: PlaneState; why?: string; rooms: PlaneRoom[]; needs: PlaneNeed[]; needsWhy?: string }>('GET', '/plane/rooms'),
+  threads: (words = '') => req<{ state: PlaneState; why?: string; threads: PlaneThread[] }>('GET', `/plane/threads${words ? `?q=${q(words)}` : ''}`),
+};

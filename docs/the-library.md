@@ -63,12 +63,19 @@ when the plane answers, the threads that name it and their pull requests. The pl
 The field over the shelves searches the titles, paths and text of every page the reader may read. A page must hold
 every word. Titles come first, then paths, then text, newest first; at most 60. Files are read in place on each search.
 
+## Rooms and Threads
+
+Under *Library* the sidebar has *Rooms* and *Threads*, read from the plane (plan 259 §15.10). Until the plane runs,
+each says *The plane is not running yet*; when it does not answer, *The plane is not answering*. Rooms shows what needs
+you and each room's health in words; Threads lists and searches the threads with their pull requests. A house room or
+thread (no place) is the operator's alone.
+
 ## The API
 
 `GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file),
 `POST /api/library/resolve` with `{ refs, from }` (where the paths a page names lead),
 `GET /api/library/search?q=` (search),
-`GET /api/library/plan?path=` (a plan at a glance).
+`GET /api/library/plan?path=` (a plan at a glance); `GET /api/plane/status`, `/api/plane/rooms`, `/api/plane/threads`.
 Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in only.
 
 ## CHANGE LOG
@@ -77,3 +84,4 @@ Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in 
 - 2026-12-12 — the start page, and paths in a page that open in the Library.
 - 2026-12-12 — search over titles, paths and text.
 - 2026-12-12 — a plan at a glance: status, change log, threads and pull requests.
+- 2026-12-12 — Rooms and Threads in the sidebar.

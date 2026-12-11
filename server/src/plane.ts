@@ -26,15 +26,15 @@ function token(): string | null {
   try { return fs.readFileSync(f, 'utf8').trim() || null; } catch { return null; }
 }
 
-/** GET a plane route under /api/v1. */
-export async function planeGet<T>(route: string): Promise<PlaneAnswer<T>> {
+/** GET a plane route under /api/v1 (or, with `root`, at the plane's root, as `/health` is). */
+export async function planeGet<T>(route: string, root = false): Promise<PlaneAnswer<T>> {
   const base = planeUrl();
   if (!base) {
     return { state: 'not-set', why: process.env.BILSKIRNIR_PLANE_URL ? 'the plane’s address is not on this machine’s loopback, so it is not used' : 'the plane is not running yet' };
   }
   const t = token();
   try {
-    const r = await fetch(`${base}/api/v1${route}`, { headers: t ? { authorization: `Bearer ${t}` } : {}, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const r = await fetch(`${base}${root ? '' : '/api/v1'}${route}`, { headers: t ? { authorization: `Bearer ${t}` } : {}, signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!r.ok) {
       const body = await r.json().catch(() => null) as { error?: { message?: string } } | null;
       return { state: 'down', why: `the plane answered ${r.status}${body?.error?.message ? `: ${body.error.message}` : ''}` };

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 files=("$@")
-[ ${#files[@]} -gt 0 ] || mapfile -t files < <(ls web/src/styles/library.css web/src/components/library/*.tsx 2>/dev/null)
+[ ${#files[@]} -gt 0 ] || mapfile -t files < <(ls web/src/styles/library.css web/src/styles/plane.css web/src/components/library/*.tsx web/src/components/plane/*.tsx web/src/components/config/Island.tsx 2>/dev/null)
 bad=0
 for f in "${files[@]}"; do
   # a hex colour (#abc, #aabbcc, #aabbccdd), outside an id-like word

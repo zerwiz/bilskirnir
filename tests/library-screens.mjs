@@ -62,6 +62,24 @@ const scenes = [
   { name: 'search-cleared', act: async (page, s) => {
     if (await page.getByRole('button', { name: 'Clear the search' }).count()) await page.getByRole('button', { name: 'Clear the search' }).click();
   } },
+  { name: 'rooms', act: async (page, s) => {
+    if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
+    if (s.mobile) await page.waitForTimeout(400);
+    if (s.mobile) await page.screenshot({ path: join(out, `${label}-${s.width}-sidebar.png`) });
+    await page.getByRole('button', { name: /^Rooms/ }).click();
+    await page.locator('.plane .plane__state, .plane .plane__card').first().waitFor({ timeout: 8000 });
+  } },
+  { name: 'threads', act: async (page, s) => {
+    if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
+    await page.getByRole('button', { name: /^Threads/ }).click();
+    await page.locator('.plane .plane__state:not(:empty), .plane .plane__card').first().waitFor({ timeout: 8000 });
+    await page.waitForTimeout(400);
+  } },
+  { name: 'back-to-library', act: async (page, s) => {
+    if (s.mobile) await page.getByRole('button', { name: 'Show the rooms' }).click();
+    await page.getByRole('button', { name: 'Library' }).click();
+    await page.waitForSelector('.library');
+  } },
   { name: 'memory-ledger', act: async (page, s) => {
     if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
     const head = page.getByRole('button', { name: /Memory ledger/ });
@@ -79,8 +97,10 @@ const audit = () => {
     for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) layers.push(c); if (c && c[3] >= 1) break; }
     return layers.reverse().reduce((acc, c) => over(c, acc), ground);
   };
-  const root = document.querySelector('.library');
+  const root = document.querySelector('.library') ?? document.querySelector('.plane');
   if (!root) return { missing: true };
+  // the sidebar's entries are targets too, when they are on screen
+  const islands = [...document.querySelectorAll('.sidebar-island')].filter((b) => b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().left >= 0);
   const low = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const seen = new Set();
@@ -107,6 +127,7 @@ const audit = () => {
     if (!name) nameless.push(btn.outerHTML.slice(0, 80));
     if (btn.closest('.library__body, .tasks-view__header') && r.height < 43.5 && !btn.closest('.md, .details__sections')) small.push(`${Math.round(r.height)}px: ${name.slice(0, 40)}`);
   }
+  for (const b of islands) { const h = b.getBoundingClientRect().height; if (h < 43.5) small.push(`${Math.round(h)}px: sidebar ${b.textContent.trim().slice(0, 30)}`); }
   return { low, small, nameless, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
 };
 
