@@ -25,3 +25,20 @@ colour, keeps a hover note on every mark, and has its numbers as a table under *
 |---|---|
 | ![Charts at 1440](img/hands/visual-1440.png) | ![Charts at 390](img/hands/visual-390.png) |
 | ![Views at 1440](img/hands/visual-1440-more.png) | ![Views at 390](img/hands/visual-390-more.png) |
+
+## Draft blocks
+
+When the agent drafts something for you (an email, a post, a message), it shows it as a **draft block** instead of
+sending it (the tool `draft_letter`). You edit the words in place.
+
+- **Send my edits to the agent** gives your edited words back to it as your own message; they replace its draft.
+- **Hand to the letters gate for my yes** (email only) gives the letter to the house's letters gate (Ymir's
+  `desk.sh letter hand`). The gate shows you the exact letter with two buttons and sends it only on your yes there.
+  The block says what the gate answered, or why it did not take the letter.
+- **Close the draft unsent** closes it.
+
+Nothing in the hall sends a letter.
+
+| 1440 | 390 |
+|---|---|
+| ![Draft block at 1440](img/hands/draft-1440.png) | ![Draft blocks at 390](img/hands/draft-390-more.png) |

@@ -5,7 +5,7 @@
 set -u
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 bad=0
-for f in web/src/styles/visual.css web/src/components/Visual.tsx; do
+for f in web/src/styles/visual.css web/src/components/Visual.tsx web/src/styles/draft.css; do
   hits=$(grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(|\b(Georgia|Arial|Helvetica|Cormorant|Newsreader|IBM Plex|serif|sans-serif|monospace)\b' "$ROOT/$f" | grep -v '^\s*[0-9]*:\s*//' || true)
   if [ -n "$hits" ]; then printf 'raw style in %s:\n%s\n' "$f" "$hits"; bad=1; fi
 done

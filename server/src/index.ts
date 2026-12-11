@@ -22,6 +22,7 @@ import { figuresApi } from './routes-figures.js';
 import { doorsApi } from './routes-doors.js';
 import { todosApi } from './routes-todos.js';
 import { conversationsApi } from './routes-conversations.js';
+import { handsApi } from './routes-hands.js';
 import { enqueue, expireStaleApprovals } from './agent/loop.js';
 import { desSelfTest } from './lib/des.js';
 import { configApi } from './routes-config.js';
@@ -48,6 +49,7 @@ app.route('/api/figures', figuresApi);
 app.route('/api/doors', doorsApi);
 app.route('/api/todos', todosApi);
 app.route('/api/conversations', conversationsApi);
+app.route('/api/hands', handsApi);
 app.route('/api', api);
 app.route('/api', configApi);
 

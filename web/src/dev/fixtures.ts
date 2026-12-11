@@ -44,6 +44,12 @@ export function injectFixtures() {
     row('message', { type: 'message', role: 'assistant', text: '```view\n## What changed\n\n- The news room runs at **07:00** now.\n- Two threads were archived.\n\n| Room | State |\n|---|---|\n| News | live |\n| Review | paused |\n```' }, 46_500),
     row('message', { type: 'message', role: 'assistant', text: '```chart\n{"labels": ["a"], "series": [}\n```' }, 46_000),
 
+    // The house's draft block (plan 259 track D): open, handed to the letters gate, and refused by it.
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'alex@example.com', subject: 'Three seats for January', text: 'Hi Alex,\n\nCould we move to three seats from January? The team grows by one.\n\nThanks,\nSam', approvalId: 'fx_drf1', status: 'pending' }, 45_500),
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'post', to: 'the team channel', text: 'The news room runs at 07:00 from Monday.', approvalId: 'fx_drf2', status: 'edited' }, 45_000),
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'kim@example.com', subject: 'Thank you', text: 'Thank you for the help today.', approvalId: 'fx_drf3', status: 'handed', gate: 'handed 20261212-0715-thank-you — shown to the operator for a yes or no' }, 44_500),
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'lee@example.com', subject: 'Notes', text: 'The notes from Tuesday.', approvalId: 'fx_drf4', status: 'pending', gate: 'Not handed: nothing to do — the business desk is not set up on this machine' }, 44_000),
+
     // A finished turn: seven steps between the request and the answer, 2m 10s apart.
     at('message', { type: 'message', role: 'user', text: 'Did Alex ever reply about the seat cap? Check my inbox and the shared pricing sheet.' }, 400_000),
     step('GMAIL_FETCH_EMAILS', 'Searching Gmail', 'done', 392_000, { args: { query: 'from:alex seat cap', max_results: 10 }, summary: '3 threads' }),

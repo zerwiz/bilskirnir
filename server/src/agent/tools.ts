@@ -348,6 +348,27 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: 'draft_letter',
+    description: "Show a draft (a letter, an email, a post, a message) to the user as an editable block, instead of sending anything. They edit it in place; their edited words come back to you as their message, and they replace your draft. An email can be handed by them to the house's letters gate, which shows them the exact letter and sends it only on their yes. You never send it yourself. Ends your turn.",
+    parameters: obj({
+      channel: { type: 'string', enum: ['email', 'post', 'message'], description: 'email (can go through the letters gate), post, or message' },
+      to: { type: 'string', description: 'Who it is for: an email address for an email, or a name, account or place.' },
+      subject: { type: 'string', description: 'The subject line, for an email.' },
+      text: { type: 'string', description: 'The words of the draft.' },
+    }, ['channel', 'to', 'text']),
+    activity: 'waiting_for_you',
+    label: 'Showing a draft',
+    impl: async (a, ctx) => {
+      const channel = ['email', 'post', 'message'].includes(a.channel) ? a.channel : 'message';
+      appendRow(ctx.botId, 'card', {
+        type: 'card', card: 'draft', house: true, channel, to: String(a.to ?? '').slice(0, 300),
+        subject: a.subject ? String(a.subject).slice(0, 300) : undefined, text: String(a.text ?? '').slice(0, 20000),
+        approvalId: newId('drf'), status: 'pending',
+      });
+      return { output: 'The draft is shown to the user as an editable block. Nothing was sent. Stop here; their edited words, or their word on it, arrive as their next message.', summary: 'Draft shown', endTurn: true };
+    },
+  },
+  {
     name: 'request_app_connection',
     description: 'Ask the user to connect an app (e.g. gmail, googlecalendar, slack, github, notion, linear) so you can use it. Use the Composio toolkit slug.',
     parameters: obj({ toolkit: { type: 'string' }, reason: { type: 'string' } }, ['toolkit', 'reason']),

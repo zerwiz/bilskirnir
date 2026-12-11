@@ -38,6 +38,10 @@ export const api = {
   fresh: (id: string) => req<{ ok: true }>('POST', `/bots/${id}/fresh`),
 
   approve: (approvalId: string, decision: 'allow' | 'always' | 'deny') => req<{ ok: true }>('POST', `/approvals/${approvalId}`, { decision }),
+  // the house's draft block (plan 259 track D): his edit back to the agent, the letters gate, or closed unsent
+  draftEdit: (botId: string, seq: number, d: { text: string; subject?: string; to?: string }) => req<{ ok: true }>('POST', `/hands/drafts/${botId}/${seq}/edit`, d),
+  draftHand: (botId: string, seq: number, d: { text: string; subject?: string; to?: string }) => req<{ ok: boolean; said: string }>('POST', `/hands/drafts/${botId}/${seq}/hand`, d),
+  draftDiscard: (botId: string, seq: number) => req<{ ok: true }>('POST', `/hands/drafts/${botId}/${seq}/discard`),
   answer: (id: string, seq: number, answer: string) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/answer`, { answer }),
   dismiss: (id: string, seq: number) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/dismiss`),
 
