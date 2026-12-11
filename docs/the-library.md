@@ -1,0 +1,54 @@
+# The Library
+
+The Library is the hall's reading room over the house (plan 259 §15.13 and §15.14). It opens from **Library** in the
+left sidebar.
+
+## What it reads
+
+Everything is read **in place**, by path, every time it is opened. Nothing is copied into the hall, and nothing in the
+Library writes.
+
+| Shelf | Where it reads from |
+|---|---|
+| Plans | every realm's plan ledger in the home: `svartalfaheim/<realm>/plans/`, `…/projects/<project>/plans/`, `…/workspace/<project>/plans/` |
+| Docs | `hodd/docs/` |
+| Council audits | `hodd/docs/audits/` |
+| Machines' plans | `hodd/machines/<machine>/plans/` |
+| Worker reports | `state/eindri-reports/` |
+| Questions for the helm | `state/eindri-questions/` |
+| Decisions | the decisions ledger: `state/<id>.decision` (open) and `state/decisions/` (answered) |
+| Retired branches | `hodd/data/retired-branches*` |
+| Memory ledger | `state/ward/mem-ledger.jsonl` |
+| Fix notes, Runbooks, Features | the Ymir runtime's `docs/fixes/`, `docs/runbooks/`, `docs/features/` and `FEATURES.md` |
+| Files the bots made | each bot's own folder on its computer (the Library the hall always had) |
+
+The home is `$YMIR_HOME` (default `~/Documents/ymirhome`); the runtime is `$YMIR_RUNTIME_DIR` (default
+`~/ymir-runtime`). A shelf with nothing on it says so, and names where it reads from.
+
+## The rules it keeps
+
+It keeps Skrymir's rules (Hlidskjalf's file reader): one folder level per request; dot entries, `.git`,
+`hodd/secrets` and the vault are never listed or read; a file over 512 KB is named but not sent. It is narrower than
+Skrymir: only the shelves above are open, and a link is followed **before** it is checked, so a link on a shelf that
+leads anywhere else is not listed and not read.
+
+## Who sees what
+
+- **The operator** (the hall's `LOCAL_OPERATOR`, or an address in the home's `hodd/identity/operator.yaml`) sees every
+  shelf.
+- **Anyone else** sees only the plan ledgers of the realms Gimlé's access list (`hodd/identity/gimle-access.yaml`)
+  gives them, matched by place name without case or punctuation, and no house-wide shelf. There is no second list.
+
+## How a page is shown
+
+Markdown is rendered in the house's reading face, with a document's front matter as a short list of facts. JSON is
+re-indented; anything else is shown with line numbers that are not part of a selection.
+
+## The API
+
+`GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file).
+Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in only.
+
+## CHANGE LOG
+
+- 2026-12-11 — written with the Library over the home (plan 259 §15.13, §15.14).

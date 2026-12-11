@@ -8,7 +8,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export type BotSettingsTab = 'general' | 'skills' | 'memories' | 'routines';
 export type AppSection = 'general' | 'computer' | 'models' | 'permissions' | 'apps' | 'account';
 
-export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors';
+export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors' | 'library';
 
 interface ConfigUI {
   botSettings: { botId: string; tab: BotSettingsTab } | null;

@@ -18,6 +18,7 @@ import { NornirView } from './components/config/NornirView';
 import { HallView } from './components/config/HallView';
 import { DoorsView } from './components/config/DoorsView';
 import { useConfigUI } from './configStore';
+import { LibraryView } from './components/library/LibraryView';
 
 function Shell() {
   const detailsOpen = useStore((s) => s.detailsOpen);
@@ -69,7 +70,7 @@ function Shell() {
   return (
     <div className={`app${collapsed ? ' is-sidebar-collapsed' : ''}${showDetails ? ' has-details' : ''}${drawerOpen ? ' has-drawer' : ''}`}>
       <Sidebar />
-      {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : view === 'hall' ? <HallView /> : view === 'doors' ? <DoorsView /> : <ChatView />}
+      {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : view === 'hall' ? <HallView /> : view === 'doors' ? <DoorsView /> : view === 'library' ? <LibraryView /> : <ChatView />}
       {/* the veil: only drawn on a narrow screen, behind the drawer or the details; a tap folds them away */}
       <div className="shell-veil" aria-hidden onClick={() => useStore.getState().set(drawerOpen ? { drawerOpen: false } : { detailsOpen: false })} />
       {showDetails && <DetailsPanel />}

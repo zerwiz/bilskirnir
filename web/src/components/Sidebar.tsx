@@ -136,6 +136,7 @@ export function Sidebar() {
         <NornirIsland />
         <Island view="hall" label="The house" glyph="clock" />
         <Island view="doors" label="Doors" glyph="gear" />
+        <Island view="library" label="Library" glyph="book" />
         {primary && (
           <div className="pinned">
             <button type="button" className={`pinned__tile${selectedBotId === primary.id ? ' is-selected' : ''}`} onClick={() => selectBot(primary.id)} title={displayName(primary)}>

@@ -1,0 +1,256 @@
+/**
+ * The Library over the house (plan 259 §15.13 and §15.14): the home's plan ledgers, docs, machines' plans, worker
+ * reports, the decisions ledger and the helm's questions, and the house's own fix notes, runbooks and feature pages,
+ * read in place, by path, never copied, and never written.
+ *
+ * It keeps Skrymir's rules (Hlidskjalf's `/api/files` and `/api/file`): one folder level per request, dot entries,
+ * `.git`, `hodd/secrets` and the vault are never listed or read, and a file over 512 KB is not sent. It is narrower
+ * than Skrymir: only the shelves below are open, and a link is followed before it is checked, so a link inside a
+ * shelf cannot lead outside it.
+ *
+ * Who sees what: the operator sees every shelf. Anyone else sees only the realms whose place Gimlé's access list
+ * (`hodd/identity/gimle-access.yaml` in the home) gives them, and none of the house-wide shelves.
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import YAML from 'yaml';
+import { env } from './env.js';
+import { ymirHome, ymirRuntime } from './lib/ymir.js';
+
+export type Base = 'home' | 'house';
+
+export interface Shelf {
+  id: string;
+  label: string;
+  /** What the shelf holds, in one line. */
+  about: string;
+  base: Base;
+  /** Glob segments from the base (`*` matches within one segment). A path inside a match is on the shelf. */
+  patterns: string[][];
+  /** House-wide: only the operator sees it. Realm shelves are seen by those the access list gives the realm. */
+  house: boolean;
+  /** How a folder on this shelf is ordered. */
+  order: 'name' | 'recent';
+}
+
+const seg = (p: string) => p.split('/');
+
+export const SHELVES: Shelf[] = [
+  { id: 'plans', label: 'Plans', about: 'every realm’s plan ledger and its plans', base: 'home', house: false, order: 'name',
+    patterns: [seg('svartalfaheim/*/plans'), seg('svartalfaheim/*/projects/*/plans'), seg('svartalfaheim/*/workspace/*/plans')] },
+  { id: 'docs', label: 'Docs', about: 'the home’s documents', base: 'home', house: true, order: 'name', patterns: [seg('hodd/docs')] },
+  { id: 'audits', label: 'Council audits', about: 'each council’s ruling and the build queue', base: 'home', house: true, order: 'recent', patterns: [seg('hodd/docs/audits')] },
+  { id: 'machines', label: 'Machines’ plans', about: 'the plans kept per machine', base: 'home', house: true, order: 'name', patterns: [seg('hodd/machines/*/plans')] },
+  { id: 'reports', label: 'Worker reports', about: 'what each worker reported', base: 'home', house: true, order: 'recent', patterns: [seg('state/eindri-reports')] },
+  { id: 'questions', label: 'Questions for the helm', about: 'questions the workers filed', base: 'home', house: true, order: 'recent', patterns: [seg('state/eindri-questions')] },
+  { id: 'decisions', label: 'Decisions', about: 'the decisions ledger: open, then answered', base: 'home', house: true, order: 'recent',
+    patterns: [seg('state/*.decision'), seg('state/decisions')] },
+  { id: 'retired', label: 'Retired branches', about: 'what was deleted, with its last commit', base: 'home', house: true, order: 'recent', patterns: [seg('hodd/data/retired-branches*')] },
+  { id: 'memory', label: 'Memory ledger', about: 'the top programs per seat over time', base: 'home', house: true, order: 'recent', patterns: [seg('state/ward/mem-ledger.jsonl')] },
+  { id: 'fixes', label: 'Fix notes', about: 'every fault the house found and how it was mended', base: 'house', house: true, order: 'name', patterns: [seg('docs/fixes')] },
+  { id: 'runbooks', label: 'Runbooks', about: 'how the house is run', base: 'house', house: true, order: 'name', patterns: [seg('docs/runbooks')] },
+  { id: 'features', label: 'Features', about: 'the feature catalogue, a page per feature', base: 'house', house: true, order: 'name', patterns: [seg('FEATURES.md'), seg('docs/features')] },
+];
+
+/** The first page (plan 259 §15.13). */
+export const START_PAGE = 'home/hodd/docs/2026-12-11-what-we-found.md';
+/** Skrymir's limit for one file. */
+export const MAX_BYTES = 512 * 1024;
+
+const baseDir = (b: Base) => (b === 'home' ? ymirHome() : ymirRuntime());
+
+function realBase(b: Base): string | null {
+  try { return fs.realpathSync(baseDir(b)); } catch { return null; }
+}
+
+// ---------- who is reading ----------
+
+export interface Viewer { operator: boolean; realms: Set<string> }
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function readYaml(rel: string): any {
+  try { return YAML.parse(fs.readFileSync(path.join(ymirHome(), rel), 'utf8')) ?? {}; } catch { return {}; }
+}
+
+/** The operator, by the hall's own operator address or the home's operator file; anyone else by Gimlé's access list. */
+export function viewerFor(email: string): Viewer {
+  const e = email.trim().toLowerCase();
+  const op = readYaml('hodd/identity/operator.yaml');
+  const opMails = [env.localOperator, ...Object.entries(op).filter(([k, v]) => /^email/.test(k) && typeof v === 'string').map(([, v]) => v as string)]
+    .map((m) => m.trim().toLowerCase()).filter(Boolean);
+  if (e && opMails.includes(e)) return { operator: true, realms: new Set() };
+  const access = readYaml('hodd/identity/gimle-access.yaml');
+  const places = new Set<string>();
+  for (const p of Array.isArray(access.people) ? access.people : []) {
+    if (String(p?.email ?? '').trim().toLowerCase() !== e) continue;
+    for (const c of Object.keys(p?.companies ?? {})) places.add(norm(c));
+  }
+  // A place is a realm folder under svartalfaheim/, matched by name without case or punctuation.
+  const realms = new Set<string>();
+  try {
+    for (const d of fs.readdirSync(path.join(ymirHome(), 'svartalfaheim'))) if (places.has(norm(d))) realms.add(d);
+  } catch { /* no realms */ }
+  return { operator: false, realms };
+}
+
+// ---------- paths ----------
+
+const globRe = (g: string) => new RegExp(`^${g.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`);
+
+/** The shelf a base-relative path sits on (the deepest pattern wins: audits before docs), or null. */
+export function shelfOf(base: Base, rel: string): Shelf | null {
+  const parts = rel.split('/');
+  let best: { s: Shelf; n: number } | null = null;
+  for (const s of SHELVES) {
+    if (s.base !== base) continue;
+    for (const p of s.patterns) {
+      if (parts.length < p.length) continue;
+      if (p.every((g, i) => globRe(g).test(parts[i])) && (!best || p.length > best.n)) best = { s, n: p.length };
+    }
+  }
+  return best?.s ?? null;
+}
+
+/** Skrymir's hidden shelves: never listed, never read. */
+function hidden(base: Base, rel: string): boolean {
+  const parts = rel.split('/');
+  if (parts.some((p) => p.startsWith('.'))) return true;
+  if (base !== 'home') return false;
+  const shelves = ['hodd/secrets', 'vault'];
+  const mnt = process.env.YMIR_VAULT_MNT ?? path.join(os.homedir(), 'Vault');
+  const r = path.relative(ymirHome(), path.resolve(mnt));
+  if (r && !r.startsWith('..') && !path.isAbsolute(r)) shelves.push(r);
+  return shelves.some((h) => rel === h || rel.startsWith(`${h}/`));
+}
+
+function mayRead(v: Viewer, base: Base, rel: string): boolean {
+  if (!rel || hidden(base, rel)) return false;
+  const s = shelfOf(base, rel);
+  if (!s) return false;
+  if (v.operator) return true;
+  if (s.house) return false;
+  const realm = rel.split('/')[1];
+  return v.realms.has(realm);
+}
+
+export interface Place { base: Base; rel: string; full: string }
+
+/**
+ * A Library path (`home/<rel>` or `house/<rel>`) made safe: no `..`, no empty part, the link followed, and both the
+ * asked path and the file it really is on a shelf this viewer may read. Null means "not in the Library".
+ */
+export function place(v: Viewer, libPath: string): Place | null {
+  const m = /^(home|house)\/(.+)$/.exec(libPath.replace(/\/+$/, ''));
+  if (!m || /[\0\n\r]/.test(m[2])) return null;
+  const base = m[1] as Base;
+  const rel = m[2];
+  if (rel.split('/').some((p) => !p || p === '.' || p === '..')) return null;
+  if (!mayRead(v, base, rel)) return null;
+  const root = realBase(base);
+  if (!root) return null;
+  let real: string;
+  try { real = fs.realpathSync(path.join(root, rel)); } catch { return null; }
+  const realRel = path.relative(root, real);
+  if (!realRel || realRel.startsWith('..') || path.isAbsolute(realRel)) return null;
+  if (!mayRead(v, base, realRel)) return null;
+  return { base, rel, full: real };
+}
+
+// ---------- shelves, folders and files ----------
+
+/** Expand a shelf's patterns into the folders and files that exist. */
+function expand(base: Base, pattern: string[]): string[] {
+  const root = realBase(base);
+  if (!root) return [];
+  let found = [''];
+  for (const g of pattern) {
+    const re = globRe(g);
+    const next: string[] = [];
+    for (const dir of found) {
+      if (!g.includes('*')) { if (fs.existsSync(path.join(root, dir, g))) next.push(dir ? `${dir}/${g}` : g); continue; }
+      let names: string[] = [];
+      try { names = fs.readdirSync(path.join(root, dir)); } catch { continue; }
+      for (const n of names.sort()) if (re.test(n)) next.push(dir ? `${dir}/${n}` : n);
+    }
+    found = next;
+  }
+  return found;
+}
+
+export interface ShelfRoot { path: string; name: string; type: 'dir' | 'file'; realm?: string }
+export interface ShelfView { id: string; label: string; about: string; roots: ShelfRoot[]; where: string[] }
+
+/** The shelves this viewer may read, each with the folders and files it opens on. */
+export function shelves(v: Viewer): ShelfView[] {
+  const out: ShelfView[] = [];
+  for (const s of SHELVES) {
+    if (!v.operator && s.house) continue;
+    const roots: ShelfRoot[] = [];
+    for (const p of s.patterns) {
+      for (const rel of expand(s.base, p)) {
+        const pl = place(v, `${s.base}/${rel}`);
+        if (!pl) continue;
+        let st: fs.Stats;
+        try { st = fs.statSync(pl.full); } catch { continue; }
+        const parts = rel.split('/');
+        const realm = s.id === 'plans' ? parts[1] : undefined;
+        // a plan folder is named by its realm and project; a machine's by its machine
+        const name = s.id === 'plans' ? (parts.length > 3 ? `${parts[1]} · ${parts[3]}` : parts[1])
+          : s.id === 'machines' ? parts[2] : parts[parts.length - 1];
+        roots.push({ path: `${s.base}/${rel}`, name, type: st.isDirectory() ? 'dir' : 'file', ...(realm ? { realm } : {}) });
+      }
+    }
+    if (s.id === 'plans') roots.sort((a, b) => a.path.localeCompare(b.path));
+    if (s.id === 'decisions') roots.sort((a, b) => Number(a.type === 'dir') - Number(b.type === 'dir'));
+    // an empty shelf is shown as empty, with where it reads from: nothing filed is not the same as nothing there
+    // (someone without the realm sees no shelf at all, not an empty one)
+    if (!v.operator && !roots.length) continue;
+    out.push({ id: s.id, label: s.label, about: s.about, roots, where: s.patterns.map((p) => p.join('/')) });
+  }
+  return out;
+}
+
+export interface Entry { name: string; path: string; type: 'dir' | 'file'; size?: number; updated: string }
+
+/** One folder level, as Skrymir reads it: opened when asked, never the whole tree. */
+export function list(v: Viewer, libPath: string): { path: string; entries: Entry[] } | { error: string; status: number } {
+  const pl = place(v, libPath);
+  if (!pl) return { error: 'not in the Library', status: 404 };
+  let names: string[];
+  try {
+    if (!fs.statSync(pl.full).isDirectory()) return { error: 'not a folder', status: 400 };
+    names = fs.readdirSync(pl.full);
+  } catch { return { error: 'unreadable', status: 404 }; }
+  const entries: Entry[] = [];
+  for (const n of names) {
+    if (n.startsWith('.')) continue;
+    const child = `${libPath.replace(/\/+$/, '')}/${n}`;
+    const cp = place(v, child);
+    if (!cp) continue; // a hidden shelf, or a link that leads out of the Library
+    let st: fs.Stats;
+    try { st = fs.statSync(cp.full); } catch { continue; }
+    entries.push({ name: n, path: child, type: st.isDirectory() ? 'dir' : 'file', ...(st.isFile() ? { size: st.size } : {}), updated: st.mtime.toISOString() });
+  }
+  const order = shelfOf(pl.base, pl.rel)?.order ?? 'name';
+  entries.sort((a, b) => Number(b.type === 'dir') - Number(a.type === 'dir')
+    || (order === 'recent' ? b.updated.localeCompare(a.updated) : a.name.localeCompare(b.name, undefined, { numeric: true })));
+  return { path: libPath, entries };
+}
+
+export interface FileView { path: string; name: string; shelf: string; size: number; updated: string; body: string; note?: string }
+
+/** One file, read-only. Over 512 KB, or not text, it is named and not sent. */
+export function read(v: Viewer, libPath: string): FileView | { error: string; status: number } {
+  const pl = place(v, libPath);
+  if (!pl) return { error: 'not in the Library', status: 404 };
+  let st: fs.Stats;
+  try { st = fs.statSync(pl.full); } catch { return { error: 'unreadable', status: 404 }; }
+  if (!st.isFile()) return { error: 'not a file', status: 400 };
+  const head = { path: libPath, name: path.basename(pl.rel), shelf: shelfOf(pl.base, pl.rel)!.id, size: st.size, updated: st.mtime.toISOString() };
+  if (st.size > MAX_BYTES) return { ...head, body: '', note: 'file too large to preview' };
+  const buf = fs.readFileSync(pl.full);
+  if (buf.includes(0)) return { ...head, body: '', note: 'not a text file' };
+  return { ...head, body: buf.toString('utf8') };
+}

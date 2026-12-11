@@ -14,6 +14,7 @@ import './styles/voice.css';
 import '@design/tokens.css';
 import './styles/house.css';
 import './styles/screens.css';
+import './styles/library.css';
 // @ts-expect-error — plain JS module from the design system; its types live beside it in ember.d.ts
 import { startEmbers } from '@design/ember.js';
 

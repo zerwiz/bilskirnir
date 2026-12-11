@@ -1,0 +1,252 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { create } from 'zustand';
+import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryIndex, type LibraryShelf } from '../../lib/configApi';
+import { DRAWER_QUERY, useMedia } from '../../lib/media';
+import { useStore, displayName } from '../../store';
+import { RoomsButton } from '../Sidebar';
+import { Markdown } from '../Markdown';
+import { LibraryTab } from '../config/LibraryTab';
+import { Glyph } from '../config/glyphs';
+import { formatBytes } from '../config/ui';
+
+/** What is open in the Library: a house path (`home/…`, `house/…`) or a bot's own files (`bot:<id>`). */
+export const useLibrary = create<{ open: string | null; go(path: string | null): void }>((set) => ({
+  open: null,
+  go: (open) => set({ open }),
+}));
+
+const BOT = 'bot:';
+
+/**
+ * The Library (plan 259 §15.13): the house's knowledge read in place — the plan ledgers, the docs, the workers'
+ * reports, the decisions and the questions, the fix notes, runbooks and features — beside the files the bots made.
+ * It reads; nothing here writes to the home.
+ */
+export function LibraryView() {
+  const open = useLibrary((s) => s.open);
+  const go = useLibrary((s) => s.go);
+  const narrow = useMedia(DRAWER_QUERY);
+  const [index, setIndex] = useState<LibraryIndex | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try { setIndex(await libraryApi.index()); setError(null); } catch (e) { setError((e as Error).message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  // the start page opens first, on a wide screen; on a phone the shelves come first
+  useEffect(() => { if (index?.start && !useLibrary.getState().open && !narrow) go(index.start); }, [index, narrow, go]);
+
+  const showShelves = !narrow || !open;
+  const showReader = !narrow || !!open;
+
+  return (
+    <main className="chat tasks-view library">
+      <header className="tasks-view__header">
+        <RoomsButton />
+        <h1 className="tasks-view__title library__title">Library</h1>
+        <button type="button" className="link-btn link-btn--small library__btn" onClick={load}>Read the shelves again</button>
+      </header>
+      <div className="library__body">
+        {showShelves && (
+          <nav className="library__shelves" aria-label="The shelves">
+            {error && <p className="library__state library__state--down" role="alert">The Library could not be read: {error}</p>}
+            {!index && !error && <p className="library__state">Reading the shelves…</p>}
+            {index?.start && (
+              <button type="button" className={`library__row library__row--start${open === index.start ? ' is-open' : ''}`} onClick={() => go(index.start)} aria-current={open === index.start || undefined}>
+                <Glyph name="spark" size={16} /> <span>Start here: what we found</span>
+              </button>
+            )}
+            {index && index.shelves.length === 0 && <p className="library__state">No shelf is open to you. The operator gives places in Gimlé’s access list.</p>}
+            {index?.shelves.map((s) => <Shelf key={s.id} shelf={s} open={open} />)}
+            <BotsShelf open={open} />
+          </nav>
+        )}
+        {showReader && (
+          <section className="library__reader" aria-label="The page">
+            {narrow && <button type="button" className="link-btn library__btn library__back" onClick={() => go(null)}>
+              <Glyph name="arrow_left" size={14} /> Back to the shelves
+            </button>}
+            {open?.startsWith(BOT) ? <BotFiles id={open.slice(BOT.length)} /> : open ? <Reader path={open} /> : (
+              <p className="library__state">Pick a shelf on the left to read from it.</p>
+            )}
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Shelf({ shelf, open }: { shelf: LibraryShelf; open: string | null }) {
+  const [expanded, setExpanded] = useState(() => !!open && shelf.roots.some((r) => open.startsWith(r.path)));
+  const id = `shelf-${shelf.id}`;
+  return (
+    <div className="library__shelf">
+      <button type="button" className="library__row library__shelf-head" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        <span className={`library__caret${expanded ? ' is-down' : ''}`} aria-hidden>›</span>
+        <span className="library__shelf-name">{shelf.label}</span>
+        {shelf.roots.length === 0 && <span className="library__count library__count--unset">empty</span>}
+        {shelf.roots.length > 1 && <span className="library__count" aria-label={`${shelf.roots.length} folders`}>{shelf.roots.length}</span>}
+      </button>
+      {expanded && (
+        <div id={id} className="library__tree">
+          <p className="library__about">{shelf.about}</p>
+          {shelf.roots.length === 0 && (
+            <p className="library__state library__state--unset">Nothing is filed here yet. It reads from <code>{shelf.where.join(', ')}</code> in the home.</p>
+          )}
+          {shelf.roots.map((r) => r.type === 'dir'
+            ? <Folder key={r.path} path={r.path} name={r.name} open={open} depth={0} />
+            : <FileRow key={r.path} path={r.path} name={r.name} open={open} depth={0} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Folder({ path, name, open, depth }: { path: string; name: string; open: string | null; depth: number }) {
+  const [expanded, setExpanded] = useState(() => !!open && open.startsWith(`${path}/`));
+  const [entries, setEntries] = useState<LibraryEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!expanded || entries) return;
+    libraryApi.list(path).then((r) => setEntries(r.entries), (e) => setError((e as Error).message));
+  }, [expanded, entries, path]);
+  return (
+    <div>
+      <button type="button" className="library__row" style={{ paddingInlineStart: `calc(var(--library-indent) * ${depth + 1})` }} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span className={`library__caret${expanded ? ' is-down' : ''}`} aria-hidden>›</span>
+        <Glyph name="folder" size={15} opacity={0.7} />
+        <span className="library__name">{name}</span>
+      </button>
+      {expanded && (
+        <div>
+          {error && <p className="library__state library__state--down">This folder could not be read: {error}</p>}
+          {!entries && !error && <p className="library__state">Opening…</p>}
+          {entries?.length === 0 && <p className="library__state">This folder is empty.</p>}
+          {entries?.map((e) => e.type === 'dir'
+            ? <Folder key={e.path} path={e.path} name={e.name} open={open} depth={depth + 1} />
+            : <FileRow key={e.path} path={e.path} name={e.name} open={open} depth={depth + 1} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FileRow({ path, name, open, depth }: { path: string; name: string; open: string | null; depth: number }) {
+  const go = useLibrary((s) => s.go);
+  const on = open === path;
+  return (
+    <button type="button" className={`library__row${on ? ' is-open' : ''}`} style={{ paddingInlineStart: `calc(var(--library-indent) * ${depth + 1} + var(--library-caret))` }}
+      onClick={() => go(path)} aria-current={on || undefined}>
+      <Glyph name="doc" size={15} opacity={0.7} />
+      <span className="library__name">{name}</span>
+    </button>
+  );
+}
+
+/** Today's bot Library, kept as its own shelf. */
+function BotsShelf({ open }: { open: string | null }) {
+  const bots = useStore((s) => s.bots);
+  const go = useLibrary((s) => s.go);
+  const [expanded, setExpanded] = useState(() => !!open?.startsWith(BOT));
+  return (
+    <div className="library__shelf">
+      <button type="button" className="library__row library__shelf-head" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        <span className={`library__caret${expanded ? ' is-down' : ''}`} aria-hidden>›</span>
+        <span className="library__shelf-name">Files the bots made</span>
+        {bots.length > 1 && <span className="library__count" aria-label={`${bots.length} bots`}>{bots.length}</span>}
+      </button>
+      {expanded && (
+        <div className="library__tree">
+          <p className="library__about">what each bot saved on its own computer</p>
+          {bots.length === 0 && <p className="library__state">No bot is seated yet.</p>}
+          {bots.map((b) => (
+            <button key={b.id} type="button" className={`library__row${open === BOT + b.id ? ' is-open' : ''}`} style={{ paddingInlineStart: 'calc(var(--library-indent) + var(--library-caret))' }}
+              onClick={() => go(BOT + b.id)} aria-current={open === BOT + b.id || undefined}>
+              <Glyph name="folder" size={15} opacity={0.7} />
+              <span className="library__name">{displayName(b)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BotFiles({ id }: { id: string }) {
+  const bot = useStore((s) => s.bots.find((b) => b.id === id));
+  if (!bot) return <p className="library__state">That bot is no longer seated.</p>;
+  return (
+    <div className="library__page">
+      <h2 className="library__page-title">Files {displayName(bot)} made</h2>
+      <LibraryTab bot={bot} />
+    </div>
+  );
+}
+
+const kindOf = (name: string) => /\.(md|markdown)$/i.test(name) ? 'markdown' : /\.json$/i.test(name) ? 'json' : 'text';
+
+function Reader({ path }: { path: string }) {
+  const [file, setFile] = useState<LibraryFileView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setFile(null); setError(null);
+    libraryApi.file(path).then((f) => live && setFile(f), (e) => live && setError((e as Error).message));
+    return () => { live = false; };
+  }, [path]);
+  if (error) return <p className="library__state library__state--down" role="alert">This page could not be read: {error}</p>;
+  if (!file) return <p className="library__state">Reading…</p>;
+  return (
+    <article className="library__page">
+      <header className="library__page-head">
+        <h2 className="library__page-title">{file.name}</h2>
+        <p className="library__meta"><code>{file.path}</code> · {formatBytes(file.size)} · changed {new Date(file.updated).toLocaleString()}</p>
+      </header>
+      {file.note ? <p className="library__state">{file.note === 'file too large to preview' ? 'This file is over 512 KB, so it is not shown here.' : 'This is not a text file, so it is not shown here.'}</p>
+        : kindOf(file.name) === 'markdown' ? <Prose body={file.body} />
+        : <Numbered text={kindOf(file.name) === 'json' ? pretty(file.body) : file.body} />}
+    </article>
+  );
+}
+
+/** A document's front matter (the `---` block a house document opens with), as a short list of facts. */
+export function splitFront(body: string): { facts: [string, string][]; text: string } {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(body);
+  if (!m) return { facts: [], text: body };
+  const facts: [string, string][] = [];
+  for (const line of m[1].split('\n')) {
+    const kv = /^([A-Za-z_][\w-]*):\s*(.*)$/.exec(line);
+    if (kv) facts.push([kv[1].replace(/_/g, ' '), kv[2].replace(/^["']|["']$/g, '')]);
+  }
+  return { facts, text: body.slice(m[0].length) };
+}
+
+function Prose({ body }: { body: string }) {
+  const { facts, text } = useMemo(() => splitFront(body), [body]);
+  return (
+    <>
+      {facts.length > 0 && (
+        <dl className="library__facts">
+          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      )}
+      <div className="library__prose"><Markdown text={text} /></div>
+    </>
+  );
+}
+
+function pretty(body: string): string {
+  try { return JSON.stringify(JSON.parse(body), null, 2); } catch { return body; }
+}
+
+/** Text with line numbers that are not part of a selection, as Skrymir shows it. */
+function Numbered({ text }: { text: string }) {
+  const lines = useMemo(() => text.replace(/\t/g, '    ').split('\n'), [text]);
+  return (
+    <div className="library__code" role="region" aria-label="The file, line by line" tabIndex={0}>
+      {lines.map((l, i) => (
+        <div key={i} className="library__line"><span className="library__ln" aria-hidden>{i + 1}</span><span>{l || ' '}</span></div>
+      ))}
+    </div>
+  );
+}
