@@ -9,6 +9,7 @@ import { ymirRuntime } from './lib/ymir.js';
 import { appendRow, emitBot, getRow, updateRow } from './store.js';
 import { enqueue } from './agent/loop.js';
 import { LIBRARY_ROOT } from './agent/tools.js';
+import { grants, previewOf } from './hands-browser.js';
 import { box } from './box.js';
 import { env } from './env.js';
 
@@ -122,7 +123,8 @@ function place(botId: string, raw: string): Found | null {
   const shelf = `${LIBRARY_ROOT}/${botId}/`;
   if (p.startsWith(shelf)) return { where: 'shelf', full: p, rel: p.slice(shelf.length) };
   const hands = path.join(handsDir(), botId) + '/';
-  if (p.startsWith(hands)) return { where: 'hands', full: p, rel: p.slice(hands.length) };
+  // the browser hand's own profile (cookies, storage) is never shown
+  if (p.startsWith(hands)) return p.slice(hands.length).split('/')[0] === 'browser-profile' ? null : { where: 'hands', full: p, rel: p.slice(hands.length) };
   const home = homeDir().replace(/\/+$/, '') + '/';
   if (p.startsWith(home)) return { where: 'home', full: p, rel: p.slice(home.length) };
   return null;
@@ -195,4 +197,23 @@ handsApi.get('/file/raw', async (c) => {
     'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
     'cache-control': 'private, max-age=60',
   });
+});
+
+// ---------- preview: what the browser hand sees (plan 259 §15.10's Preview tab) ----------
+
+handsApi.get('/preview', (c) => {
+  const bot = ownBot(c.get('user').id, c.req.query('bot') ?? '');
+  if (!bot) return c.json({ error: 'not found' }, 404);
+  const p = previewOf(bot.id);
+  const signedInOn = grants.list(bot.id, 'browser-signed-in');
+  if (!p) return c.json({ state: 'none', signedInOn });
+  const shot = p.shot ? `/api/hands/file/raw?bot=${encodeURIComponent(bot.id)}&path=${encodeURIComponent(p.shot)}&v=${p.at}` : null;
+  return c.json({ state: p.url ? 'live' : 'closed', ...p, shot, signedInOn });
+});
+
+/** He takes back a site he allowed for his signed-in browser. */
+handsApi.delete('/grants/:bot/browser-signed-in/:site', (c) => {
+  const bot = ownBot(c.get('user').id, c.req.param('bot'));
+  if (!bot) return c.json({ error: 'not found' }, 404);
+  return c.json({ ok: grants.take(bot.id, 'browser-signed-in', c.req.param('site').toLowerCase()) });
 });

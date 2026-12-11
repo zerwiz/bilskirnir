@@ -61,3 +61,26 @@ Anything else says *Not shown*, with the path. When Skrymir does not answer, the
 |---|---|
 | ![A picture in a reply](img/hands/files-1440-reply.png) | ![The picture in Files](img/hands/files-390-image.png) |
 | ![A home document in Files](img/hands/files-1440-markdown.png) | ![Not shown](img/hands/files-390-refused.png) |
+
+## The browser
+
+The agent can drive a real web browser on the hall's own machine (the tool `browser`, built on the house's
+`agent-browser` skill): open a page, read its elements (each with a ref like `@e3`), click, fill, type, press a key,
+scroll, go back, read the text, close. **Every step is a step in the thread**, and the page is drawn after each one
+in the right sidebar's **Preview** tab, with its address and the steps it took.
+
+- **Loopback only.** agent-browser's daemon and the browser's DevTools port listen on `127.0.0.1`. The hall never
+  starts agent-browser's dashboard or stream, never connects it to a browser elsewhere, and opens only `http` and
+  `https` addresses.
+- **A clean browser per agent**, signed in nowhere, with its own profile beside the hall's data (never shown in Files).
+- **Your signed-in browser only by your word, per site.** When a site needs your login, the agent asks to open it
+  signed in; a card asks you, for that one site, every time a new site is asked (no "always"). The signed-in browser
+  uses the profile named in `BILSKIRNIR_BROWSER_SIGNED_IN_PROFILE`; if that is not set, the agent is told so. If the
+  signed-in browser reaches a site you did not allow, it is closed. The Preview tab lists the sites you allowed, each
+  with *Take back*.
+- agent-browser must be installed where the hall runs (`npm i -g agent-browser`); without it the agent is told so.
+  `BILSKIRNIR_AGENT_BROWSER` names another binary; `BILSKIRNIR_BROWSER_EXECUTABLE` another Chromium.
+
+| 1440 | 390 |
+|---|---|
+| ![Preview at 1440](img/hands/preview-1440.png) | ![Preview at 390](img/hands/preview-390.png) |

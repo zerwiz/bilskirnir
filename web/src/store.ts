@@ -19,6 +19,8 @@ interface State {
   computer: ComputerState | null;
   /** Bumped on every `connections` event so open views can refetch. */
   connectionsVersion: number;
+  /** Bumped per agent when its hands saw something new (the Preview tab reloads). */
+  handsVersion: Record<string, number>;
   sseConnected: boolean;
 
   detailsOpen: boolean;
@@ -68,6 +70,7 @@ export const useStore = create<State>((set, get) => ({
   routines: {},
   computer: null,
   connectionsVersion: 0,
+  handsVersion: {},
   sseConnected: false,
   // On a narrow screen the details are an overlay, so they open closed and the choice is not remembered.
   detailsOpen: isWide() && lsGet(LS_DETAILS) !== '0',
@@ -180,6 +183,9 @@ export const useStore = create<State>((set, get) => ({
         return;
       case 'routines':
         if (s.routines[ev.botId] || ev.botId === s.selectedBotId) s.loadRoutines(ev.botId).catch(console.error);
+        return;
+      case 'hands':
+        set((st) => ({ handsVersion: { ...st.handsVersion, [ev.botId]: (st.handsVersion[ev.botId] ?? 0) + 1 } }));
         return;
       case 'tasks':
       case 'memories':

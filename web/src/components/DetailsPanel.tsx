@@ -16,6 +16,7 @@ import { Glyph } from './config/glyphs';
 import { LibraryTab } from './config/LibraryTab';
 import { BotTasks } from './config/TasksView';
 import { FilesTab } from './FilesTab';
+import { PreviewTab } from './PreviewTab';
 
 // Other files import this from here; it lives in lib/computer so the viewer can use it too.
 export { computerStatusText };
@@ -102,6 +103,7 @@ export function DetailsPanel() {
             <button type="button" className={tab === 'tasks' ? 'is-active' : ''} onClick={() => setTab('tasks')}>Errands</button>
             <button type="button" className={tab === 'library' ? 'is-active' : ''} onClick={() => setTab('library')}>The shelf</button>
             <button type="button" className={tab === 'files' ? 'is-active' : ''} onClick={() => setTab('files')}>Files</button>
+            <button type="button" className={tab === 'preview' ? 'is-active' : ''} onClick={() => setTab('preview')}>Preview</button>
           </div>
         </div>
         {tab === 'activity' ? (
@@ -152,7 +154,7 @@ export function DetailsPanel() {
               </>
             )}
           </div>
-        ) : tab === 'tasks' ? <BotTasks bot={bot} /> : tab === 'files' ? <FilesTab bot={bot} /> : <LibraryTab bot={bot} />}
+        ) : tab === 'tasks' ? <BotTasks bot={bot} /> : tab === 'files' ? <FilesTab bot={bot} /> : tab === 'preview' ? <PreviewTab bot={bot} /> : <LibraryTab bot={bot} />}
       </div>
     </aside>
   );

@@ -43,6 +43,8 @@ export const api = {
   draftHand: (botId: string, seq: number, d: { text: string; subject?: string; to?: string }) => req<{ ok: boolean; said: string }>('POST', `/hands/drafts/${botId}/${seq}/hand`, d),
   /** A path named in a reply, as the Files tab shows it (plan 259 track D, item 6). */
   handsFile: (botId: string, path: string) => req<HandsFile>('GET', `/hands/file?bot=${encodeURIComponent(botId)}&path=${encodeURIComponent(path)}`),
+  handsPreview: (botId: string) => req<HandsPreview>('GET', `/hands/preview?bot=${encodeURIComponent(botId)}`),
+  handsUngrant: (botId: string, site: string) => req<{ ok: boolean }>('DELETE', `/hands/grants/${botId}/browser-signed-in/${encodeURIComponent(site)}`),
   draftDiscard: (botId: string, seq: number) => req<{ ok: true }>('POST', `/hands/drafts/${botId}/${seq}/discard`),
   answer: (id: string, seq: number, answer: string) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/answer`, { answer }),
   dismiss: (id: string, seq: number) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/dismiss`),
@@ -80,4 +82,18 @@ export interface HandsFile {
   src?: string;
   note?: string;
   error?: string;
+}
+
+export interface HandsStep { n: number; action: string; target: string; ok: boolean; at: number; said?: string }
+export interface HandsPreview {
+  state: 'none' | 'live' | 'closed';
+  kind?: 'browser';
+  url?: string;
+  title?: string;
+  at?: number;
+  shot?: string | null;
+  signedIn?: boolean;
+  steps?: HandsStep[];
+  error?: string;
+  signedInOn: string[];
 }

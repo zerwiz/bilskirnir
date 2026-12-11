@@ -13,6 +13,7 @@ import './styles/voice.css';
 import './styles/visual.css';
 import './styles/draft.css';
 import './styles/files.css';
+import './styles/preview.css';
 // The house cloth, dressed on last (docs/house-cloth.md): the tokens, then the mapping.
 import '@design/tokens.css';
 import './styles/house.css';

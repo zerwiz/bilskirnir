@@ -247,6 +247,8 @@ export type ServerEvent =
   | { type: 'computer'; state: ComputerState }
   | { type: 'routines'; botId: string }
   | { type: 'tasks'; botId: string }
+  /** The agent's hands saw something new (a browser page, a screen): the Preview tab reloads. */
+  | { type: 'hands'; botId: string }
   | { type: 'memories'; botId: string }
   | { type: 'connections' }
   | { type: 'ping' };

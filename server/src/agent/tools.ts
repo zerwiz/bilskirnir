@@ -12,6 +12,8 @@ import { freeFor, upcoming } from '../managandr.js';
 import { OrderError, checkOrder, sendOutCard, spawnFigure } from '../figures.js';
 import { createRoom, postToRoom } from './rooms.js';
 import type { ActivityKind } from '../types.js';
+import { browserStep, BROWSER_ACTIONS } from '../hands-browser.js';
+import path from 'node:path';
 import { Cron } from 'croner';
 
 export interface ToolCtx {
@@ -345,6 +347,30 @@ export const TOOLS: ToolDef[] = [
     impl: async (a, ctx) => {
       appendRow(ctx.botId, 'card', { type: 'card', card: 'question', question: a.question, options: (a.options ?? []).slice(0, 6), status: 'pending' });
       return { output: 'Question shown to the user. Stop here and wait for their answer.', endTurn: true };
+    },
+  },
+  {
+    name: 'browser',
+    description: "Drive a real web browser on the hall's own machine, one step per call: open a page, take a snapshot of its elements (each with a ref like @e3), click, fill, type, press a key, scroll, go back, read the page's text, close. Every step is shown to the user, and the page is drawn in their Preview tab. It is a clean browser, signed in nowhere. Only when a site needs the user's own login, set signed_in: true on open; the user is asked once for that site, and the signed-in browser closes if it leaves the sites they allowed. Prefer a connected app over the browser when one exists.",
+    parameters: obj({
+      action: { type: 'string', enum: [...BROWSER_ACTIONS], description: 'open · snapshot · click · fill · type · press · scroll · back · forward · reload · read · close' },
+      url: { type: 'string', description: 'For open: the full address (http or https).' },
+      target: { type: 'string', description: 'For click, fill, type: a ref from the last snapshot (like @e3) or a CSS selector.' },
+      text: { type: 'string', description: 'For fill and type: the words to enter.' },
+      key: { type: 'string', description: 'For press: a key, like Enter, Tab or Control+a.' },
+      direction: { type: 'string', enum: ['up', 'down', 'left', 'right'], description: 'For scroll.' },
+      pixels: { type: 'number', description: 'For scroll: how far (default 600).' },
+      signed_in: { type: 'boolean', description: "For open: use the user's signed-in browser on this site (asked once per site)." },
+    }, ['action']),
+    activity: 'browsing_web',
+    label: 'Using the browser',
+    impl: async (a, ctx) => {
+      const { requestApproval } = await import('./loop.js');
+      const r = await browserStep(a, {
+        botId: ctx.botId, userId: ctx.userId, dataDir: path.dirname(env.dbPath),
+        askSignedIn: async (host) => (await requestApproval({ userId: ctx.userId, botId: ctx.botId }, { key: 'browser_signed_in', title: `use your signed-in browser on ${host}`, once: true }, { site: host }, null)) === 'allow',
+      });
+      return { output: r.output, summary: r.summary };
     },
   },
   {
