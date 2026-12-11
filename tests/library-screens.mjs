@@ -38,6 +38,14 @@ const scenes = [
     if (await file.count()) await file.click();
     await page.waitForTimeout(700);
   } },
+  { name: 'follows-a-link', act: async (page, s) => {
+    if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
+    await page.locator('.library__row--start').click();
+    await page.locator('a.library__ref').first().waitFor({ timeout: 5000 });
+    const target = decodeURIComponent((await page.locator('a.library__ref').first().getAttribute('href')).slice('#library='.length));
+    await page.locator('a.library__ref').first().click();
+    await page.waitForFunction((t) => document.querySelector('.library__meta code')?.textContent === t, target, { timeout: 5000 });
+  } },
   { name: 'empty-shelf', act: async (page, s) => {
     if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
     const head = page.getByRole('button', { name: /Memory ledger/ });

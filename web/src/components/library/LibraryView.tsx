@@ -4,16 +4,27 @@ import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryIndex,
 import { DRAWER_QUERY, useMedia } from '../../lib/media';
 import { useStore, displayName } from '../../store';
 import { RoomsButton } from '../Sidebar';
-import { Markdown } from '../Markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { LibraryTab } from '../config/LibraryTab';
 import { Glyph } from '../config/glyphs';
 import { formatBytes } from '../config/ui';
 
-/** What is open in the Library: a house path (`home/…`, `house/…`) or a bot's own files (`bot:<id>`). */
+const HASH = '#library=';
+const fromHash = () => (typeof location !== 'undefined' && location.hash.startsWith(HASH) ? decodeURIComponent(location.hash.slice(HASH.length)) || null : null);
+
+/**
+ * What is open in the Library: a house path (`home/…`, `house/…`) or a bot's own files (`bot:<id>`). The open page is
+ * kept in the address (`#library=<path>`), so a page can be linked to and the browser's Back returns to the last one.
+ */
 export const useLibrary = create<{ open: string | null; go(path: string | null): void }>((set) => ({
-  open: null,
-  go: (open) => set({ open }),
+  open: fromHash(),
+  go: (open) => {
+    if (open !== fromHash()) history.pushState(null, '', open ? `${HASH}${encodeURIComponent(open)}` : location.pathname + location.search);
+    set({ open });
+  },
 }));
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => useLibrary.setState({ open: fromHash() }));
 
 const BOT = 'bot:';
 
@@ -187,13 +198,19 @@ const kindOf = (name: string) => /\.(md|markdown)$/i.test(name) ? 'markdown' : /
 
 function Reader({ path }: { path: string }) {
   const [file, setFile] = useState<LibraryFileView | null>(null);
+  const [folder, setFolder] = useState<LibraryEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    setFile(null); setError(null);
-    libraryApi.file(path).then((f) => live && setFile(f), (e) => live && setError((e as Error).message));
+    setFile(null); setFolder(null); setError(null);
+    libraryApi.file(path).then((f) => live && setFile(f), (e) => {
+      if (!live) return;
+      if ((e as Error).message === 'not a file') libraryApi.list(path).then((l) => live && setFolder(l.entries), (e2) => live && setError((e2 as Error).message));
+      else setError((e as Error).message);
+    });
     return () => { live = false; };
   }, [path]);
+  if (folder) return <FolderPage path={path} entries={folder} />;
   if (error) return <p className="library__state library__state--down" role="alert">This page could not be read: {error}</p>;
   if (!file) return <p className="library__state">Reading…</p>;
   return (
@@ -203,7 +220,7 @@ function Reader({ path }: { path: string }) {
         <p className="library__meta"><code>{file.path}</code> · {formatBytes(file.size)} · changed {new Date(file.updated).toLocaleString()}</p>
       </header>
       {file.note ? <p className="library__state">{file.note === 'file too large to preview' ? 'This file is over 512 KB, so it is not shown here.' : 'This is not a text file, so it is not shown here.'}</p>
-        : kindOf(file.name) === 'markdown' ? <Prose body={file.body} />
+        : kindOf(file.name) === 'markdown' ? <Prose body={file.body} from={file.path} />
         : <Numbered text={kindOf(file.name) === 'json' ? pretty(file.body) : file.body} />}
     </article>
   );
@@ -221,8 +238,47 @@ export function splitFront(body: string): { facts: [string, string][]; text: str
   return { facts, text: body.slice(m[0].length) };
 }
 
-function Prose({ body }: { body: string }) {
+/** The paths a page names: inline code that looks like a file, and links that are not web addresses. */
+export function refsIn(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/`([^`\n]{3,300})`/g)) if (/[\w…]\/[\w.*-]|\.(md|ya?ml|jsonl?|txt|decision)$/i.test(m[1]) && !/\s/.test(m[1].trim())) out.add(m[1].trim());
+  for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) if (!/^[a-z]+:|^#/i.test(m[1])) out.add(m[1]);
+  return [...out];
+}
+
+function Prose({ body, from }: { body: string; from: string }) {
   const { facts, text } = useMemo(() => splitFront(body), [body]);
+  const go = useLibrary((s) => s.go);
+  const [found, setFound] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    setFound({});
+    const refs = refsIn(text);
+    if (refs.length) libraryApi.resolve(refs, from).then((r) => live && setFound(r.found), () => { /* paths stay as text */ });
+    return () => { live = false; };
+  }, [text, from]);
+  const components = useMemo<Components>(() => {
+    const inLibrary = (target: string, children: React.ReactNode, title?: string) => (
+      <a href={`${HASH}${encodeURIComponent(target)}`} className="library__ref" title={title ?? `Open ${target} in the Library`}
+        onClick={(e) => { e.preventDefault(); go(target); }}>{children}</a>
+    );
+    return {
+      a: ({ node: _n, href, children, ...props }) => {
+        const target = href ? found[href] : undefined;
+        return target ? inLibrary(target, children) : <a {...props} href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
+      },
+      code: ({ node: _n, className, children, ...props }) => {
+        const t = String(children ?? '').trim();
+        const target = !className && !t.includes('\n') ? found[t] : undefined;
+        if (target) return inLibrary(target, <code>{children}</code>);
+        // a pull request named as owner/repo#n opens on GitHub
+        const pr = !className ? /^([\w.-]+)\/([\w.-]+)#(\d+)$/.exec(t) : null;
+        if (pr) return <a href={`https://github.com/${pr[1]}/${pr[2]}/pull/${pr[3]}`} target="_blank" rel="noreferrer noopener" title={`Open ${t} on GitHub`}><code>{children}</code></a>;
+        return <code className={className} {...props}>{children}</code>;
+      },
+      table: ({ node: _n, ...props }) => <div className="md-table"><table {...props} /></div>,
+    };
+  }, [found, go]);
   return (
     <>
       {facts.length > 0 && (
@@ -230,8 +286,33 @@ function Prose({ body }: { body: string }) {
           {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       )}
-      <div className="library__prose"><Markdown text={text} /></div>
+      <div className="library__prose"><div className="md"><ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{text}</ReactMarkdown></div></div>
     </>
+  );
+}
+
+function FolderPage({ path, entries }: { path: string; entries: LibraryEntry[] }) {
+  const go = useLibrary((s) => s.go);
+  return (
+    <article className="library__page">
+      <header className="library__page-head">
+        <h2 className="library__page-title">{path.split('/').pop()}</h2>
+        <p className="library__meta"><code>{path}</code> · {entries.length === 1 ? 'one entry' : `${entries.length} entries`}</p>
+      </header>
+      {entries.length === 0 ? <p className="library__state">This folder is empty.</p> : (
+        <ul className="library__listing">
+          {entries.map((e) => (
+            <li key={e.path}>
+              <button type="button" className="library__row" onClick={() => go(e.path)}>
+                <Glyph name={e.type === 'dir' ? 'folder' : 'doc'} size={15} opacity={0.7} />
+                <span className="library__name">{e.name}</span>
+                <span className="library__when">{new Date(e.updated).toLocaleDateString()}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }
 

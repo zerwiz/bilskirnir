@@ -44,11 +44,20 @@ leads anywhere else is not listed and not read.
 Markdown is rendered in the house's reading face, with a document's front matter as a short list of facts. JSON is
 re-indented; anything else is shown with line numbers that are not part of a selection.
 
+## The start page
+
+The operator's Library opens on the house's index of what was found (`$YMIR_HOME/hodd/docs/2026-12-11-what-we-found.md`).
+In any Markdown page, a path the page names opens in the Library when it is on a shelf the reader may read; a path
+shortened with `…/` opens when exactly one file ends that way; a pull request named `owner/repo#n` opens on GitHub. The
+open page is kept in the address as `#library=<path>`.
+
 ## The API
 
-`GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file).
+`GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file),
+`POST /api/library/resolve` with `{ refs, from }` (where the paths a page names lead).
 Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in only.
 
 ## CHANGE LOG
 
 - 2026-12-11 — written with the Library over the home (plan 259 §15.13, §15.14).
+- 2026-12-12 — the start page, and paths in a page that open in the Library.

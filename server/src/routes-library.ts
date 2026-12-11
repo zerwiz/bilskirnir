@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { requireUser, type AuthVars } from './lib/auth.js';
-import { list, read, shelves, START_PAGE, viewerFor } from './library.js';
+import { list, read, resolveRef, shelves, START_PAGE, viewerFor } from './library.js';
 
 /**
  * /api/library: the Library over the house (plan 259 §15.13), read-only. Every answer is cut to what the signed-in
@@ -24,4 +24,15 @@ libraryApi.get('/list', (c) => {
 libraryApi.get('/file', (c) => {
   const r = read(who(c), c.req.query('path') ?? '');
   return 'error' in r ? c.json({ error: r.error }, r.status as 404) : c.json(r);
+});
+
+/** Where the paths a page names lead in the Library: `{ refs: [...], from }` → `{ found: { ref: path } }`. Reads only. */
+libraryApi.post('/resolve', async (c) => {
+  const b = await c.req.json<{ refs?: unknown; from?: unknown }>().catch(() => ({} as { refs?: unknown; from?: unknown }));
+  const refs = Array.isArray(b.refs) ? b.refs.filter((r): r is string => typeof r === 'string').slice(0, 400) : [];
+  const from = typeof b.from === 'string' ? b.from : undefined;
+  const v = who(c);
+  const found: Record<string, string> = {};
+  for (const r of refs) { const p = resolveRef(v, r, from); if (p) found[r] = p; }
+  return c.json({ found });
 });

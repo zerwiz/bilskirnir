@@ -254,3 +254,89 @@ export function read(v: Viewer, libPath: string): FileView | { error: string; st
   if (buf.includes(0)) return { ...head, body: '', note: 'not a text file' };
   return { ...head, body: buf.toString('utf8') };
 }
+
+// ---------- every file on the shelves (for links and search) ----------
+
+export interface Known { path: string; name: string; size: number; mtimeMs: number }
+const WALK_TTL_MS = 30_000;
+const MAX_FILES = 60_000;
+const walked = new Map<string, { at: number; files: Known[] }>();
+
+/** Every file this viewer may read, walked from the shelves and kept for half a minute. Links are checked one by one. */
+export function allFiles(v: Viewer): Known[] {
+  const key = v.operator ? '*' : [...v.realms].sort().join(',');
+  const hit = walked.get(key);
+  if (hit && Date.now() - hit.at < WALK_TTL_MS) return hit.files;
+  const files: Known[] = [];
+  const seen = new Set<string>();
+  const walk = (lib: string, full: string, depth: number) => {
+    if (depth > 12 || files.length >= MAX_FILES) return;
+    let ents: fs.Dirent[];
+    try { ents = fs.readdirSync(full, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.name.startsWith('.')) continue;
+      const childLib = `${lib}/${e.name}`;
+      let childFull = path.join(full, e.name);
+      let isDir = e.isDirectory(), isFile = e.isFile();
+      if (e.isSymbolicLink()) {
+        const pl = place(v, childLib);
+        if (!pl) continue;
+        childFull = pl.full;
+        try { const st = fs.statSync(childFull); isDir = st.isDirectory(); isFile = st.isFile(); } catch { continue; }
+      }
+      if (isDir) walk(childLib, childFull, depth + 1);
+      else if (isFile && !seen.has(childLib)) {
+        seen.add(childLib);
+        try { const st = fs.statSync(childFull); files.push({ path: childLib, name: e.name, size: st.size, mtimeMs: st.mtimeMs }); } catch { /* gone */ }
+      }
+    }
+  };
+  for (const s of shelves(v)) {
+    for (const r of s.roots) {
+      const pl = place(v, r.path);
+      if (!pl) continue;
+      if (r.type === 'dir') walk(r.path, pl.full, 0);
+      else if (!seen.has(r.path)) {
+        seen.add(r.path);
+        try { const st = fs.statSync(pl.full); files.push({ path: r.path, name: path.basename(r.path), size: st.size, mtimeMs: st.mtimeMs }); } catch { /* gone */ }
+      }
+    }
+  }
+  walked.set(key, { at: Date.now(), files });
+  return files;
+}
+
+/**
+ * Where a path written in a document leads in the Library, or null. A document names files from the home's root (the
+ * same path as `$YMIR_HOME/hodd/docs/x.md` without the variable), through the variable, from the runtime's root
+ * (`docs/fixes/…`), relative to itself (`./002-next.md`), or shortened with a leading ellipsis (`…/ymir/plans/408-x.md`): the
+ * shortened form leads somewhere only when exactly one file on the shelves ends that way.
+ */
+export function resolveRef(v: Viewer, ref: string, from?: string): string | null {
+  let r = ref.trim().replace(/^<|>$/g, '').replace(/[#?].*$/, '').replace(/[.,;:]+$/, '');
+  if (!r || /^[a-z]+:\/\//i.test(r) || r.length > 400) return null;
+  r = r.replace(/^\$\{?YMIR_HOME\}?\//, '').replace(/^\$\{?YMIR_RUNTIME_DIR\}?\//, 'house:');
+  // a file, or a folder on a shelf (a folder opens as its listing)
+  const isFile = (lib: string) => { const pl = place(v, lib.replace(/\/+$/, '')); try { return !!pl && (fs.statSync(pl.full).isFile() || fs.statSync(pl.full).isDirectory()); } catch { return false; } };
+  const short = /^(?:…|\.\.\.)\/(.+)$/.exec(r);
+  if (short) {
+    const tail = `/${short[1]}`;
+    const hits = allFiles(v).filter((f) => f.path.endsWith(tail));
+    return hits.length === 1 ? hits[0].path : null;
+  }
+  r = r.replace(/\/+$/, '');
+  if (r.startsWith('house:')) { const lib = `house/${r.slice(6)}`; return isFile(lib) ? lib : null; }
+  if (/^(home|house)\//.test(r) && isFile(r)) return r;
+  if (from && (r.startsWith('./') || r.startsWith('../') || !r.includes('/'))) {
+    const m = /^(home|house)\/(.+)$/.exec(from);
+    if (m) {
+      const rel = path.posix.normalize(path.posix.join(path.posix.dirname(m[2]), r));
+      if (!rel.startsWith('..')) { const lib = `${m[1]}/${rel}`; if (isFile(lib)) return lib; }
+    }
+    if (!r.includes('/')) return null;
+  }
+  const clean = r.replace(/^\.\//, '');
+  if (clean.startsWith('../')) return null;
+  for (const lib of [`home/${clean}`, `house/${clean}`]) if (isFile(lib)) return lib;
+  return null;
+}

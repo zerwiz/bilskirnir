@@ -103,6 +103,29 @@ test('the operator reads every shelf in place, and nothing outside them', async 
   } finally { await hall.stop(); }
 });
 
+test('a path a page names leads to its file in the Library, and only there', async () => {
+  const dir = ground();
+  fixture(dir);
+  const hall = await raise({}, dir);
+  try {
+    const refs = ['svartalfaheim/realm-one/plans/001-first.md', '$YMIR_HOME/hodd/docs/start.md', '…/tool/plans/002-second.md',
+      '…/plans/README.md', 'docs/fixes/part/2026-01-01-a-fix.md', './README.md', 'README.md', 'hodd/docs/missing.md',
+      'svartalfaheim/realm-one/notes/private.md', '../../../outside.md', 'https://example.test/a.md', 'zerwiz/some-repo#1', `${KEYS}/plat.env`, 'state/eindri-reports/', `${KEYS}/`];
+    const found = (await hall.call('POST', '/api/library/resolve', { refs, from: 'home/svartalfaheim/realm-one/plans/001-first.md' })).body.found;
+    assert.deepEqual(found, {
+      'svartalfaheim/realm-one/plans/001-first.md': 'home/svartalfaheim/realm-one/plans/001-first.md',
+      '$YMIR_HOME/hodd/docs/start.md': 'home/hodd/docs/start.md',
+      '…/tool/plans/002-second.md': 'home/svartalfaheim/realm-two/projects/tool/plans/002-second.md',
+      // only one README on the shelves ends that way in this home, so the short form finds it
+      '…/plans/README.md': 'home/svartalfaheim/realm-one/plans/README.md',
+      'docs/fixes/part/2026-01-01-a-fix.md': 'house/docs/fixes/part/2026-01-01-a-fix.md',
+      './README.md': 'home/svartalfaheim/realm-one/plans/README.md',
+      'README.md': 'home/svartalfaheim/realm-one/plans/README.md',
+      'state/eindri-reports/': 'home/state/eindri-reports',
+    });
+  } finally { await hall.stop(); }
+});
+
 test('anyone else sees only the realms Gimlé’s access list gives them', async () => {
   const dir = ground();
   fixture(dir);
@@ -125,6 +148,10 @@ test('anyone else sees only the realms Gimlé’s access list gives them', async
     }
     const listed = (await as(member, '/api/library/list?path=home/svartalfaheim/realm-one/plans')).body.entries.map((e: any) => e.name);
     assert.deepEqual(listed, ['001-first.md', 'README.md']);
+
+    const post = async (cookie: string, body: unknown) => (await fetch(`${hall.url}/api/library/resolve`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const leads = await post(member, { refs: ['svartalfaheim/realm-one/plans/001-first.md', '…/tool/plans/002-second.md', 'hodd/docs/start.md'] });
+    assert.deepEqual(leads.found, { 'svartalfaheim/realm-one/plans/001-first.md': 'home/svartalfaheim/realm-one/plans/001-first.md' });
 
     const stranger = sessionFor(dir, 'other@example.test');
     assert.deepEqual((await as(stranger, '/api/library')).body.shelves, []);

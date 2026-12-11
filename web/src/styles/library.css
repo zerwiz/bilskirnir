@@ -70,3 +70,11 @@
 .library__count--unset { padding: 0 var(--ymir-space-1); border: 1px dashed var(--color-border-primary); border-radius: var(--ymir-radius); }
 .library__state--unset { padding: var(--ymir-space-2) var(--ymir-space-3); border: 1px dashed var(--color-border-primary); border-radius: var(--ymir-radius); }
 .library__state code { font-family: var(--ymir-font-mono); overflow-wrap: anywhere; }
+
+/* a path the page names that the Library can open: bronze, underlined, a 44 px target on touch */
+.library__prose .md a.library__ref { color: var(--ymir-chisel); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.library__prose .md a.library__ref code { color: inherit; background: var(--ymir-accent-wash); }
+.library__prose .md a.library__ref:hover code { background: color-mix(in srgb, var(--ymir-chisel) 22%, transparent); }
+@media (pointer: coarse) { .library__prose .md a.library__ref { display: inline-block; min-height: 44px; padding-block: 10px; } }
+.library__listing { list-style: none; margin: 0; padding: 0; }
+.library__when { margin-inline-start: auto; flex-shrink: 0; font-family: var(--ymir-font-mono); font-size: var(--text-xs); color: var(--ymir-text-2); }

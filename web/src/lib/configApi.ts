@@ -162,4 +162,5 @@ export const libraryApi = {
   index: () => req<LibraryIndex>('GET', '/library'),
   list: (path: string) => req<{ path: string; entries: LibraryEntry[] }>('GET', `/library/list?path=${q(path)}`),
   file: (path: string) => req<LibraryFileView>('GET', `/library/file?path=${q(path)}`),
+  resolve: (refs: string[], from: string) => req<{ found: Record<string, string> }>('POST', '/library/resolve', { refs, from }),
 };
