@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
-import { todosApi, type TodoReport } from '../../lib/configApi';
+import { conversationsApi, todosApi, type LibraryConversationHit, type TodoReport } from '../../lib/configApi';
 import { useConfigUI } from '../../configStore';
 import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryHit, type LibraryIndex, type LibraryPlan, type LibraryShelf } from '../../lib/configApi';
 import { DRAWER_QUERY, useMedia } from '../../lib/media';
@@ -29,6 +29,7 @@ export const useLibrary = create<{ open: string | null; go(path: string | null):
 if (typeof window !== 'undefined') window.addEventListener('popstate', () => useLibrary.setState({ open: fromHash() }));
 
 const BOT = 'bot:';
+const CONV = 'conv:';
 
 /**
  * The Library (plan 259 §15.13): the house's knowledge read in place — the plan ledgers, the docs, the workers'
@@ -87,7 +88,7 @@ export function LibraryView() {
             {narrow && <button type="button" className="link-btn library__btn library__back" onClick={() => go(null)}>
               <Glyph name="arrow_left" size={14} /> Back to the shelves
             </button>}
-            {open?.startsWith(BOT) ? <BotFiles id={open.slice(BOT.length)} /> : open ? <Reader path={open} /> : (
+            {open?.startsWith(BOT) ? <BotFiles id={open.slice(BOT.length)} /> : open?.startsWith(CONV) ? <ConversationPage path={open} /> : open ? <Reader path={open} /> : (
               <p className="library__state">Pick a shelf on the left to read from it.</p>
             )}
           </section>
@@ -100,7 +101,7 @@ export function LibraryView() {
 /** Search the titles, paths and text of every page on the shelves; the results stand in for the shelves. */
 function Search({ shelves, query, setQuery, open }: { shelves: LibraryShelf[]; query: string; setQuery: (q: string) => void; open: string | null }) {
   const go = useLibrary((s) => s.go);
-  const [result, setResult] = useState<{ q: string; hits: LibraryHit[]; scanned: number; total: number; partial: boolean } | null>(null);
+  const [result, setResult] = useState<{ q: string; hits: LibraryHit[]; scanned: number; total: number; partial: boolean; conversations: LibraryConversationHit[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const q = query.trim();
@@ -130,7 +131,7 @@ function Search({ shelves, query, setQuery, open }: { shelves: LibraryShelf[]; q
       {result && result.q === q && (
         <div aria-live="polite">
           <p className="library__state">
-            {result.hits.length === 0 ? `No page holds ${words.length > 1 ? 'all of those words' : 'that word'}.`
+            {result.hits.length === 0 ? `No page holds ${words.length > 1 ? 'all of those words' : 'that word'}${result.conversations.length ? ', but a conversation does' : ''}.`
               : `${result.hits.length === 60 ? 'The first 60' : result.hits.length === 1 ? 'One page' : `${result.hits.length} pages`}, titles first, newest first.`}
             {result.partial && ` The search stopped after ${result.scanned} of ${result.total} files; narrow it to search the rest.`}
           </p>
@@ -145,9 +146,64 @@ function Search({ shelves, query, setQuery, open }: { shelves: LibraryShelf[]; q
               </li>
             ))}
           </ul>
+          {result.conversations.length > 0 && (
+            <>
+              <h3 className="library__hits-head">In past conversations</h3>
+              <ul className="library__hits">
+                {result.conversations.map((h) => (
+                  <li key={h.path}>
+                    <button type="button" className={`library__hit${open === h.path ? ' is-open' : ''}`} onClick={() => go(h.path)} aria-current={open === h.path || undefined}>
+                      <span className="library__hit-title">{h.agent}, {h.current ? 'the conversation open now' : `the conversation of ${new Date(h.at).toLocaleDateString()}`}</span>
+                      <span className="library__hit-where">{h.role === 'user' ? 'you said' : `${h.agent} said`}</span>
+                      <span className="library__hit-snippet"><Marked text={h.snippet} words={words} /></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+/** One past conversation, read-only, as rank 7 keeps it: the words said, with a way to keep it as a file. */
+function ConversationPage({ path }: { path: string }) {
+  const m = /^conv:([^/]+)\/(\d+)$/.exec(path);
+  const botId = m?.[1] ?? '';
+  const generation = Number(m?.[2] ?? NaN);
+  const bot = useStore((s) => s.bots.find((b) => b.id === botId));
+  const [rows, setRows] = useState<import('@shared/types').Row[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setRows(null); setError(null);
+    if (!m) { setError('not a conversation'); return; }
+    conversationsApi.read(botId, generation).then((r) => live && setRows(r.rows), (e) => live && setError((e as Error).message));
+    return () => { live = false; };
+  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (error) return <p className="library__state library__state--down" role="alert">This conversation could not be read: {error}</p>;
+  if (!rows) return <p className="library__state">Reading the conversation…</p>;
+  const said = rows.flatMap((r) => (r.kind === 'message' && r.body.type === 'message' && r.body.text.trim() ? [{ seq: r.seq, role: r.body.role, text: r.body.text, at: r.createdAt }] : []));
+  const steps = rows.length - said.length;
+  const name = bot ? displayName(bot) : 'The agent';
+  return (
+    <article className="library__page">
+      <header className="library__page-head">
+        <h2 className="library__page-title">{name}, {rows.length ? new Date(rows[0].createdAt).toLocaleString() : 'a conversation'}</h2>
+        <p className="library__meta">{said.length === 1 ? 'one message' : `${said.length} messages`}{steps ? ` · ${steps} steps and cards not shown here` : ''} · read-only</p>
+        <a className="library__plan-pr" href={conversationsApi.exportUrl(botId, generation)} download>Keep this conversation as a file</a>
+      </header>
+      <ol className="library__conv">
+        {said.map((x) => (
+          <li key={x.seq} className={`library__said library__said--${x.role}`}>
+            <span className="library__said-who">{x.role === 'user' ? 'You' : name} · {new Date(x.at).toLocaleTimeString()}</span>
+            <div className="library__prose"><div className="md"><ReactMarkdown remarkPlugins={[remarkGfm]}>{x.text}</ReactMarkdown></div></div>
+          </li>
+        ))}
+      </ol>
+    </article>
   );
 }
 

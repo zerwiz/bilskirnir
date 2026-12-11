@@ -79,3 +79,29 @@ export function searchConversations(botId: string, current: number, query: strin
   }
   return hits;
 }
+
+/**
+ * For the Library's search (plan 259 §15.16, rank 7): the conversations of this agent that hold every word, in one
+ * message, one hit per conversation (its newest such message), the latest conversation first. Read-only.
+ */
+export function conversationsHolding(botId: string, current: number, words: string[], limit = 20): Hit[] {
+  const ws = words.map((w) => w.toLocaleLowerCase()).filter(Boolean);
+  if (!ws.length) return [];
+  const seen = new Set<number>();
+  const hits: Hit[] = [];
+  const rows = db.prepare("SELECT generation, seq, body, created_at FROM rows WHERE bot_id=? AND kind='message' ORDER BY created_at DESC, seq DESC").iterate(botId) as Iterable<any>;
+  for (const r of rows) {
+    if (seen.has(r.generation)) continue;
+    const b = body(r.body);
+    if (b?.type !== 'message') continue;
+    const text = b.text.replace(/\s+/g, ' ');
+    const low = text.toLocaleLowerCase();
+    if (!ws.every((w) => low.includes(w))) continue;
+    seen.add(r.generation);
+    const at = low.indexOf(ws[0]);
+    const from = Math.max(0, at - 60);
+    hits.push({ generation: r.generation, current: r.generation === current, seq: r.seq, role: b.role, snippet: `${from ? '…' : ''}${text.slice(from, at + ws[0].length + 100)}`, at: r.created_at });
+    if (hits.length >= limit) break;
+  }
+  return hits;
+}

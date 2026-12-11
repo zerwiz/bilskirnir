@@ -164,6 +164,7 @@ export interface LibraryPlan {
   path: string; number: number | null; title: string; status: string | null; changelog: string | null;
   plane: { state: 'live' | 'not-set' | 'down'; why?: string; threads: LibraryThread[] };
 }
+export interface LibraryConversationHit { path: string; agent: string; generation: number; current: boolean; role: 'user' | 'assistant'; snippet: string; at: number }
 export interface LibraryFileView { path: string; name: string; shelf: string; size: number; updated: string; body: string; note?: string }
 const q = (p: string) => encodeURIComponent(p);
 export const libraryApi = {
@@ -171,7 +172,7 @@ export const libraryApi = {
   list: (path: string) => req<{ path: string; entries: LibraryEntry[] }>('GET', `/library/list?path=${q(path)}`),
   file: (path: string) => req<LibraryFileView>('GET', `/library/file?path=${q(path)}`),
   plan: (path: string) => req<LibraryPlan>('GET', `/library/plan?path=${q(path)}`),
-  search: (words: string) => req<{ hits: LibraryHit[]; scanned: number; total: number; partial: boolean }>('GET', `/library/search?q=${q(words)}`),
+  search: (words: string) => req<{ hits: LibraryHit[]; scanned: number; total: number; partial: boolean; conversations: LibraryConversationHit[] }>('GET', `/library/search?q=${q(words)}`),
   resolve: (refs: string[], from: string) => req<{ found: Record<string, string> }>('POST', '/library/resolve', { refs, from }),
 };
 

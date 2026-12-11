@@ -127,3 +127,11 @@
 .library__todo p { margin: 0; }
 .library__todo p + p { margin-top: var(--ymir-space-1); }
 .library__todo-btn { color: var(--ymir-chisel); text-decoration: underline; text-underline-offset: 2px; padding-inline: var(--ymir-space-1); }
+
+/* past conversations, found by search and read in place (plan 396 rank 7) */
+.library__hits-head { margin: var(--ymir-space-4) var(--ymir-space-2) var(--ymir-space-1); font-family: var(--ymir-font-head); font-size: 15px; font-weight: 600; color: var(--ymir-text-2); }
+.library__conv { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ymir-space-3); }
+.library__said { padding: var(--ymir-space-3) var(--ymir-space-4); border: 1px solid var(--color-border-secondary); border-radius: var(--ymir-radius-panel); background: var(--ymir-bg-1); min-width: 0; }
+.library__said--user { border-inline-start: 2px solid var(--ymir-chisel); }
+.library__said-who { display: block; margin-bottom: var(--ymir-space-1); font-size: var(--text-xs); color: var(--ymir-text-2); }
+.library__said .library__prose .md { font-size: 15px; }

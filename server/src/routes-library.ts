@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { requireUser, type AuthVars } from './lib/auth.js';
 import { list, norm, plan, read, resolveRef, search, shelves, START_PAGE, viewerFor } from './library.js';
 import { planeGet, type ThreadRef } from './plane.js';
+import { db } from './db.js';
+import { conversationsHolding } from './conversations.js';
 
 /**
  * /api/library: the Library over the house (plan 259 §15.13), read-only. Every answer is cut to what the signed-in
@@ -39,8 +41,22 @@ libraryApi.post('/resolve', async (c) => {
   return c.json({ found });
 });
 
-/** Search the titles, paths and text of everything this person may read. */
-libraryApi.get('/search', (c) => c.json(search(who(c), (c.req.query('q') ?? '').slice(0, 200))));
+/**
+ * Search the titles, paths and text of everything this person may read, and the past conversations of their own
+ * agents (plan 396 rank 7), each conversation once. A conversation opens at `conv:<agent>/<generation>`.
+ */
+libraryApi.get('/search', (c) => {
+  const q = (c.req.query('q') ?? '').slice(0, 200);
+  const files = search(who(c), q);
+  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length >= 2).slice(0, 8);
+  const bots = words.length
+    ? db.prepare("SELECT id, name, generation FROM bots WHERE user_id=? AND COALESCE(hidden,0)=0 ORDER BY name").all(c.get('user').id) as { id: string; name: string; generation: number }[]
+    : [];
+  const conversations = bots.flatMap((b) => conversationsHolding(b.id, b.generation, words).map((h) => ({
+    path: `conv:${b.id}/${h.generation}`, agent: b.name, generation: h.generation, current: h.current, role: h.role, snippet: h.snippet, at: h.at,
+  }))).sort((a, b) => b.at - a.at).slice(0, 30);
+  return c.json({ ...files, conversations });
+});
 
 /**
  * A plan with its status line and CHANGE LOG, and, when the plane answers, the threads that mention it and their pull

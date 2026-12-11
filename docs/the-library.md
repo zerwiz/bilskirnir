@@ -67,6 +67,8 @@ when the plane answers, the threads that name it and their pull requests. The pl
 
 The field over the shelves searches the titles, paths and text of every page the reader may read. A page must hold
 every word. Titles come first, then paths, then text, newest first; at most 60. Files are read in place on each search.
+Below the pages, *In past conversations* lists the reader's own agents' conversations that hold every word in one
+message, each once; one opens read-only in the Library, with a way to keep it as a file.
 
 ## Rooms and Threads
 
@@ -98,3 +100,4 @@ Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in 
 - 2026-12-12 — access said on the page, read on every request, failing closed.
 - 2026-12-12 — the canary and Gróa's faults on the shelves; heavy lanes and models on the house page.
 - 2026-12-12 — the to-do ledger as a shelf (plan 396 rank 6).
+- 2026-12-12 — past conversations in the Library's search (plan 396 rank 7).
