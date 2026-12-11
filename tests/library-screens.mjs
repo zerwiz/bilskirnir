@@ -46,7 +46,17 @@ const scenes = [
     await page.locator('a.library__ref').first().click();
     await page.waitForFunction((t) => document.querySelector('.library__meta code')?.textContent === t, target, { timeout: 5000 });
   } },
-  { name: 'empty-shelf', act: async (page, s) => {
+  { name: 'search', act: async (page, s) => {
+    if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
+    await page.getByLabel('Search the Library').fill(process.env.LIBRARY_SEARCH ?? 'plan');
+    await page.locator('.library__hit').first().waitFor({ timeout: 8000 });
+    if (!s.mobile) await page.locator('.library__hit').first().click();
+    await page.waitForTimeout(500);
+  } },
+  { name: 'search-cleared', act: async (page, s) => {
+    if (await page.getByRole('button', { name: 'Clear the search' }).count()) await page.getByRole('button', { name: 'Clear the search' }).click();
+  } },
+  { name: 'memory-ledger', act: async (page, s) => {
     if (s.mobile && await page.locator('.library__back').count()) await page.locator('.library__back').click();
     const head = page.getByRole('button', { name: /Memory ledger/ });
     if (await head.count()) { await head.click(); await page.waitForTimeout(300); await head.scrollIntoViewIfNeeded(); }

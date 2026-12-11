@@ -156,11 +156,13 @@ export interface LibraryRoot { path: string; name: string; type: 'dir' | 'file';
 export interface LibraryShelf { id: string; label: string; about: string; roots: LibraryRoot[]; where: string[] }
 export interface LibraryIndex { operator: boolean; start: string | null; shelves: LibraryShelf[] }
 export interface LibraryEntry { name: string; path: string; type: 'dir' | 'file'; size?: number; updated: string }
+export interface LibraryHit { path: string; title: string; shelf: string; updated: string; snippet: string; in: 'title' | 'path' | 'text' }
 export interface LibraryFileView { path: string; name: string; shelf: string; size: number; updated: string; body: string; note?: string }
 const q = (p: string) => encodeURIComponent(p);
 export const libraryApi = {
   index: () => req<LibraryIndex>('GET', '/library'),
   list: (path: string) => req<{ path: string; entries: LibraryEntry[] }>('GET', `/library/list?path=${q(path)}`),
   file: (path: string) => req<LibraryFileView>('GET', `/library/file?path=${q(path)}`),
+  search: (words: string) => req<{ hits: LibraryHit[]; scanned: number; total: number; partial: boolean }>('GET', `/library/search?q=${q(words)}`),
   resolve: (refs: string[], from: string) => req<{ found: Record<string, string> }>('POST', '/library/resolve', { refs, from }),
 };

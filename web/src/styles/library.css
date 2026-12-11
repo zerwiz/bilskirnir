@@ -78,3 +78,25 @@
 @media (pointer: coarse) { .library__prose .md a.library__ref { display: inline-block; min-height: 44px; padding-block: 10px; } }
 .library__listing { list-style: none; margin: 0; padding: 0; }
 .library__when { margin-inline-start: auto; flex-shrink: 0; font-family: var(--ymir-font-mono); font-size: var(--text-xs); color: var(--ymir-text-2); }
+
+/* search: one field over the shelves; its results stand in for them */
+.library__search { margin-bottom: var(--ymir-space-3); }
+.library__search-label { display: block; padding: 0 var(--ymir-space-2) var(--ymir-space-1); font-size: var(--text-xs); color: var(--ymir-text-2); }
+.library__search-row { display: flex; gap: var(--ymir-space-2); align-items: center; }
+.library__search-input { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 var(--ymir-space-3); border: 1px solid var(--color-border-primary);
+  border-radius: var(--ymir-radius); background: var(--ymir-bg-1); color: var(--color-text-primary); font-size: var(--text-base); }
+.library__search-input::placeholder { color: var(--ymir-text-2); }
+.library__search-input:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 1px; }
+.library__hits { list-style: none; margin: 0; padding: 0; }
+.library__hit { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 44px; padding: var(--ymir-space-2); border-radius: var(--ymir-radius);
+  text-align: start; color: var(--color-text-secondary); }
+.library__hit:hover { background: var(--color-bg-hover); }
+.library__hit.is-open { background: var(--ymir-accent-wash); }
+.library__hit:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
+.library__hit-title { font-family: var(--ymir-font-head); font-size: 16px; font-weight: 600; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.library__hit-where { font-size: var(--text-xs); color: var(--ymir-text-2); overflow-wrap: anywhere; }
+.library__hit-where code { font-family: var(--ymir-font-mono); }
+.library__hit-snippet { font-size: var(--text-xs); color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.library__hits mark { background: var(--ymir-accent-wash); color: var(--ymir-chisel); border-radius: 2px; }
+.library__search-input::-webkit-search-cancel-button { appearance: none; }
+.library__search-row .library__btn { white-space: nowrap; flex-shrink: 0; }

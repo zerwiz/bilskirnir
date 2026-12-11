@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { create } from 'zustand';
-import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryIndex, type LibraryShelf } from '../../lib/configApi';
+import { libraryApi, type LibraryEntry, type LibraryFileView, type LibraryHit, type LibraryIndex, type LibraryShelf } from '../../lib/configApi';
 import { DRAWER_QUERY, useMedia } from '../../lib/media';
 import { useStore, displayName } from '../../store';
 import { RoomsButton } from '../Sidebar';
@@ -39,6 +39,7 @@ export function LibraryView() {
   const narrow = useMedia(DRAWER_QUERY);
   const [index, setIndex] = useState<LibraryIndex | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   const load = useCallback(async () => {
     try { setIndex(await libraryApi.index()); setError(null); } catch (e) { setError((e as Error).message); }
@@ -60,6 +61,8 @@ export function LibraryView() {
       <div className="library__body">
         {showShelves && (
           <nav className="library__shelves" aria-label="The shelves">
+            <Search shelves={index?.shelves ?? []} query={query} setQuery={setQuery} open={open} />
+            {!query.trim() && <>
             {error && <p className="library__state library__state--down" role="alert">The Library could not be read: {error}</p>}
             {!index && !error && <p className="library__state">Reading the shelves…</p>}
             {index?.start && (
@@ -70,6 +73,7 @@ export function LibraryView() {
             {index && index.shelves.length === 0 && <p className="library__state">No shelf is open to you. The operator gives places in Gimlé’s access list.</p>}
             {index?.shelves.map((s) => <Shelf key={s.id} shelf={s} open={open} />)}
             <BotsShelf open={open} />
+            </>}
           </nav>
         )}
         {showReader && (
@@ -85,6 +89,67 @@ export function LibraryView() {
       </div>
     </main>
   );
+}
+
+/** Search the titles, paths and text of every page on the shelves; the results stand in for the shelves. */
+function Search({ shelves, query, setQuery, open }: { shelves: LibraryShelf[]; query: string; setQuery: (q: string) => void; open: string | null }) {
+  const go = useLibrary((s) => s.go);
+  const [result, setResult] = useState<{ q: string; hits: LibraryHit[]; scanned: number; total: number; partial: boolean } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) { setResult(null); setError(null); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      libraryApi.search(q).then((r) => { if (live) { setResult({ q, ...r }); setError(null); } }, (e) => live && setError((e as Error).message));
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [query]);
+  const label = (id: string) => shelves.find((s) => s.id === id)?.label ?? id;
+  const words = query.trim().toLowerCase().split(/\s+/).filter((w) => w.length >= 2);
+  const q = query.trim();
+  return (
+    <div className="library__search">
+      <form role="search" onSubmit={(e) => e.preventDefault()}>
+        <label className="library__search-label" htmlFor="library-search">Search the Library</label>
+        <div className="library__search-row">
+          <input id="library-search" className="library__search-input" type="search" value={query} onChange={(e) => setQuery(e.target.value)}
+            placeholder="Words in a title or a page" autoComplete="off" spellCheck={false} />
+          {query && <button type="button" className="link-btn library__btn" onClick={() => setQuery('')}>Clear the search</button>}
+        </div>
+      </form>
+      {q.length === 1 && <p className="library__state">Type at least two letters.</p>}
+      {q.length >= 2 && error && <p className="library__state library__state--down" role="alert">The search failed: {error}</p>}
+      {q.length >= 2 && !error && (!result || result.q !== q) && <p className="library__state" aria-live="polite">Searching…</p>}
+      {result && result.q === q && (
+        <div aria-live="polite">
+          <p className="library__state">
+            {result.hits.length === 0 ? `No page holds ${words.length > 1 ? 'all of those words' : 'that word'}.`
+              : `${result.hits.length === 60 ? 'The first 60' : result.hits.length === 1 ? 'One page' : `${result.hits.length} pages`}, titles first, newest first.`}
+            {result.partial && ` The search stopped after ${result.scanned} of ${result.total} files; narrow it to search the rest.`}
+          </p>
+          <ul className="library__hits">
+            {result.hits.map((h) => (
+              <li key={h.path}>
+                <button type="button" className={`library__hit${open === h.path ? ' is-open' : ''}`} onClick={() => go(h.path)} aria-current={open === h.path || undefined}>
+                  <span className="library__hit-title"><Marked text={h.title} words={words} /></span>
+                  <span className="library__hit-where">{label(h.shelf)} · <code>{h.path.replace(/^(home|house)\//, '')}</code></span>
+                  {h.snippet && h.in === 'text' && <span className="library__hit-snippet"><Marked text={h.snippet} words={words} /></span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Text with the searched words marked. */
+function Marked({ text, words }: { text: string; words: string[] }) {
+  if (!words.length) return <>{text}</>;
+  const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'ig');
+  return <>{text.split(re).map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part))}</>;
 }
 
 function Shelf({ shelf, open }: { shelf: LibraryShelf; open: string | null }) {

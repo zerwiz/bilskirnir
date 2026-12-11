@@ -126,6 +126,28 @@ test('a path a page names leads to its file in the Library, and only there', asy
   } finally { await hall.stop(); }
 });
 
+test('search finds titles before text, newest first, and never past the shelves', async () => {
+  const dir = ground();
+  fixture(dir);
+  const hall = await raise({}, dir);
+  try {
+    const find = async (q: string) => (await hall.call('GET', `/api/library/search?q=${encodeURIComponent(q)}`)).body;
+    const first = await find('first plan');
+    assert.equal(first.hits[0].path, 'home/svartalfaheim/realm-one/plans/001-first.md');
+    assert.equal(first.hits[0].title, 'First plan');
+    assert.equal(first.hits[0].in, 'title');
+    const text = await find('BUILDING');
+    assert.deepEqual(text.hits.map((h: any) => [h.path, h.in]), [['home/svartalfaheim/realm-one/plans/001-first.md', 'text'], ['home/hodd/docs/good-link.md', 'text']]);
+    assert.match(text.hits[0].snippet, /status: building/);
+    const fix = await find('a fix');
+    assert.equal(fix.hits[0].path, 'house/docs/fixes/part/2026-01-01-a-fix.md');
+    assert.equal(fix.hits[0].shelf, 'fixes');
+    // the key shelf's words, a file off the shelves and one only a link out could reach: never found
+    for (const q of ['KEY=never', 'not a shelf', 'outside the home']) assert.deepEqual((await find(q)).hits, [], q);
+    assert.deepEqual((await find('x')).hits, []);
+  } finally { await hall.stop(); }
+});
+
 test('anyone else sees only the realms Gimlé’s access list gives them', async () => {
   const dir = ground();
   fixture(dir);
@@ -152,6 +174,9 @@ test('anyone else sees only the realms Gimlé’s access list gives them', async
     const post = async (cookie: string, body: unknown) => (await fetch(`${hall.url}/api/library/resolve`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
     const leads = await post(member, { refs: ['svartalfaheim/realm-one/plans/001-first.md', '…/tool/plans/002-second.md', 'hodd/docs/start.md'] });
     assert.deepEqual(leads.found, { 'svartalfaheim/realm-one/plans/001-first.md': 'home/svartalfaheim/realm-one/plans/001-first.md' });
+
+    const searched = (await as(member, '/api/library/search?q=plan')).body.hits.map((h: any) => h.path);
+    assert.deepEqual(searched, ['home/svartalfaheim/realm-one/plans/001-first.md', 'home/svartalfaheim/realm-one/plans/README.md']);
 
     const stranger = sessionFor(dir, 'other@example.test');
     assert.deepEqual((await as(stranger, '/api/library')).body.shelves, []);

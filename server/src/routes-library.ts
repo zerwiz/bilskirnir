@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { requireUser, type AuthVars } from './lib/auth.js';
-import { list, read, resolveRef, shelves, START_PAGE, viewerFor } from './library.js';
+import { list, read, resolveRef, search, shelves, START_PAGE, viewerFor } from './library.js';
 
 /**
  * /api/library: the Library over the house (plan 259 §15.13), read-only. Every answer is cut to what the signed-in
@@ -36,3 +36,6 @@ libraryApi.post('/resolve', async (c) => {
   for (const r of refs) { const p = resolveRef(v, r, from); if (p) found[r] = p; }
   return c.json({ found });
 });
+
+/** Search the titles, paths and text of everything this person may read. */
+libraryApi.get('/search', (c) => c.json(search(who(c), (c.req.query('q') ?? '').slice(0, 200))));

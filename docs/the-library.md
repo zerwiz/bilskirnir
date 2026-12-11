@@ -51,13 +51,20 @@ In any Markdown page, a path the page names opens in the Library when it is on a
 shortened with `…/` opens when exactly one file ends that way; a pull request named `owner/repo#n` opens on GitHub. The
 open page is kept in the address as `#library=<path>`.
 
+## Search
+
+The field over the shelves searches the titles, paths and text of every page the reader may read. A page must hold
+every word. Titles come first, then paths, then text, newest first; at most 60. Files are read in place on each search.
+
 ## The API
 
 `GET /api/library` (the shelves), `GET /api/library/list?path=` (one folder), `GET /api/library/file?path=` (one file),
-`POST /api/library/resolve` with `{ refs, from }` (where the paths a page names lead).
+`POST /api/library/resolve` with `{ refs, from }` (where the paths a page names lead),
+`GET /api/library/search?q=` (search).
 Paths are `home/<path in the home>` or `house/<path in the runtime>`. Signed-in only.
 
 ## CHANGE LOG
 
 - 2026-12-11 — written with the Library over the home (plan 259 §15.13, §15.14).
 - 2026-12-12 — the start page, and paths in a page that open in the Library.
+- 2026-12-12 — search over titles, paths and text.

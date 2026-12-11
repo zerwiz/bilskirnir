@@ -257,7 +257,8 @@ export function read(v: Viewer, libPath: string): FileView | { error: string; st
 
 // ---------- every file on the shelves (for links and search) ----------
 
-export interface Known { path: string; name: string; size: number; mtimeMs: number }
+/** A file on the shelves; `full` is where it really is, already checked by the walk, and never sent out. */
+export interface Known { path: string; name: string; size: number; mtimeMs: number; full: string }
 const WALK_TTL_MS = 30_000;
 const MAX_FILES = 60_000;
 const walked = new Map<string, { at: number; files: Known[] }>();
@@ -287,7 +288,7 @@ export function allFiles(v: Viewer): Known[] {
       if (isDir) walk(childLib, childFull, depth + 1);
       else if (isFile && !seen.has(childLib)) {
         seen.add(childLib);
-        try { const st = fs.statSync(childFull); files.push({ path: childLib, name: e.name, size: st.size, mtimeMs: st.mtimeMs }); } catch { /* gone */ }
+        try { const st = fs.statSync(childFull); files.push({ path: childLib, name: e.name, size: st.size, mtimeMs: st.mtimeMs, full: childFull }); } catch { /* gone */ }
       }
     }
   };
@@ -298,7 +299,7 @@ export function allFiles(v: Viewer): Known[] {
       if (r.type === 'dir') walk(r.path, pl.full, 0);
       else if (!seen.has(r.path)) {
         seen.add(r.path);
-        try { const st = fs.statSync(pl.full); files.push({ path: r.path, name: path.basename(r.path), size: st.size, mtimeMs: st.mtimeMs }); } catch { /* gone */ }
+        try { const st = fs.statSync(pl.full); files.push({ path: r.path, name: path.basename(r.path), size: st.size, mtimeMs: st.mtimeMs, full: pl.full }); } catch { /* gone */ }
       }
     }
   }
@@ -339,4 +340,59 @@ export function resolveRef(v: Viewer, ref: string, from?: string): string | null
   if (clean.startsWith('../')) return null;
   for (const lib of [`home/${clean}`, `house/${clean}`]) if (isFile(lib)) return lib;
   return null;
+}
+
+// ---------- search ----------
+
+const TEXT = /\.(md|markdown|txt|ya?ml|jsonl?|decision|toon|log|csv|tsv|sh|py|ts|mjs|js|ex|exs)$/i;
+const titles = new Map<string, { mtimeMs: number; title: string }>();
+const SEARCH_BUDGET_MS = 4_000;
+
+/** A page's title: its first heading, else its file name. */
+function titleOf(f: Known, body: string): string {
+  const hit = titles.get(f.path);
+  if (hit && hit.mtimeMs === f.mtimeMs) return hit.title;
+  const fm = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(body);
+  const h = /^#{1,3}\s+(.+?)\s*#*\s*$/m.exec(fm ? body.slice(fm[0].length) : body);
+  const title = (h?.[1] ?? f.name).replace(/[*_`]/g, '').slice(0, 200);
+  titles.set(f.path, { mtimeMs: f.mtimeMs, title });
+  return title;
+}
+
+export interface Hit { path: string; title: string; shelf: string; updated: string; snippet: string; in: 'title' | 'path' | 'text' }
+
+/**
+ * Every word of the question, in a page's title, path or text. Titles first, then paths, then text; newest first
+ * within each. Reads the files where they lie (the disk's own cache keeps this quick); never more than the budget.
+ */
+export function search(v: Viewer, q: string, limit = 60): { hits: Hit[]; scanned: number; total: number; partial: boolean } {
+  const words = q.toLowerCase().split(/\s+/).map((w) => w.trim()).filter((w) => w.length >= 2).slice(0, 8);
+  const files = allFiles(v).filter((f) => TEXT.test(f.name) && f.size <= MAX_BYTES);
+  if (!words.length) return { hits: [], scanned: 0, total: files.length, partial: false };
+  const started = Date.now();
+  const hits: (Hit & { rank: number; t: number })[] = [];
+  const res = words.map((w) => new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'));
+  let scanned = 0;
+  let partial = false;
+  for (const f of files) {
+    if (Date.now() - started > SEARCH_BUDGET_MS) { partial = true; break; }
+    scanned++;
+    let body: string;
+    try { body = fs.readFileSync(f.full, 'utf8'); } catch { continue; }
+    const title = titleOf(f, body);
+    const inTitle = res.map((r) => r.test(title));
+    const inPath = res.map((r, i) => inTitle[i] || r.test(f.path));
+    // the text is read only for the words the title and path did not already hold
+    if (!res.every((r, i) => inPath[i] || r.test(body))) continue;
+    const rank = inTitle.every(Boolean) ? 0 : inPath.every(Boolean) ? 1 : 2;
+    let at = -1;
+    for (const r of res) { const m = r.exec(body); if (m) { at = m.index; break; } }
+    const from = Math.max(0, at - 70);
+    const snippet = at < 0 ? '' : `${from > 0 ? '…' : ''}${body.slice(from, at + 130).replace(/\s+/g, ' ').trim()}${at + 130 < body.length ? '…' : ''}`;
+    const [base, ...rest] = f.path.split('/');
+    hits.push({ path: f.path, title, shelf: shelfOf(base as Base, rest.join('/'))?.id ?? '', updated: new Date(f.mtimeMs).toISOString(),
+      snippet, in: (['title', 'path', 'text'] as const)[rank], rank, t: f.mtimeMs });
+  }
+  hits.sort((a, b) => a.rank - b.rank || b.t - a.t);
+  return { hits: hits.slice(0, limit).map(({ rank: _r, t: _t, ...h }) => h), scanned, total: files.length, partial };
 }
