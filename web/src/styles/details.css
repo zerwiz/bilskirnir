@@ -122,3 +122,11 @@
 .picklist__option.is-selected { background: var(--color-bg-active); }
 .picklist__hint { font-size: 11px; color: var(--color-text-tertiary); white-space: nowrap; }
 .picklist__empty { padding: 8px; font-size: 12px; color: var(--color-text-tertiary); }
+
+/* plan 259 §15.7: the model catalogue's state on a pi agent's Engine panel (live draws nothing) */
+.engine__catalogue { display: flex; flex-direction: column; gap: 2px; margin: -2px 0 8px; padding: 6px 8px; border-radius: 8px; border: 0.5px solid var(--color-border-tertiary); font-size: var(--text-xs); line-height: 16px; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.engine__catalogue strong { font-weight: 600; color: var(--color-text-primary); }
+.engine__catalogue.is-cached { border-color: var(--color-warn); }
+.engine__catalogue.is-down { border-color: var(--color-danger); }
+.engine__catalogue.is-down strong { color: var(--color-danger); }
+.engine__state.is-stopped i { background: var(--color-text-quaternary); }

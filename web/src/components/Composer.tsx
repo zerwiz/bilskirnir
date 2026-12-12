@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Bot } from '@shared/types';
 import { api } from '../lib/api';
-import { conversationsApi } from '../lib/configApi';
+import { configApi, conversationsApi } from '../lib/configApi';
+import type { Catalogue } from '@shared/types';
+import { PickList } from './PickList';
 import { displayName, useStore } from '../store';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
@@ -9,6 +11,33 @@ import { endCall, isCallActive, startCall, useVoice } from '../voice/call';
 import { useDictation } from '../voice/dictation';
 
 const MAX_H = 200;
+
+let catalogueOnce: Promise<Catalogue> | null = null;
+
+/**
+ * The model of this conversation, on pi (plan 259 §15.7): switchable inside it, from the house's catalogue. The first
+ * choice follows the agent's own model.
+ */
+function ConversationModel({ bot, onError }: { bot: Bot; onError: (m: string) => void }) {
+  const [cat, setCat] = useState<Catalogue | null>(null);
+  useEffect(() => {
+    let alive = true;
+    (catalogueOnce ??= configApi.piCatalogue().then((r) => r.catalogue).catch((e) => { catalogueOnce = null; throw e; }))
+      .then((c) => { if (alive) setCat(c); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const own = bot.piModel ?? 'pi’s default';
+  const options = [{ value: '', label: `Agent’s model`, hint: own },
+    ...(cat?.providers ?? []).flatMap((p) => p.models.map((m) => ({ value: `${p.id}/${m.id}`, label: m.id, hint: p.id })))];
+  if (bot.conversationModel && !options.some((o) => o.value === bot.conversationModel)) options.push({ value: bot.conversationModel, label: bot.conversationModel, hint: 'not in the catalogue' });
+  return (
+    <span className="composer__model" title="The model for this conversation">
+      <PickList label="Model for this conversation" value={bot.conversationModel ?? ''} placeholder={own}
+        options={options}
+        onPick={(v) => conversationsApi.model(bot.id, v || null).catch((e) => onError((e as Error).message))} />
+    </span>
+  );
+}
 const drafts = new Map<string, string>();
 
 export function Composer({ bot, running }: { bot: Bot; running: boolean }) {
@@ -113,6 +142,7 @@ export function Composer({ bot, running }: { bot: Bot; running: boolean }) {
           />
         </div>
         <div className="composer__right">
+          {bot.kind !== 'room' && bot.engine === 'pi' && <ConversationModel bot={bot} onError={setError} />}
           {bot.kind !== 'room' && (
             <button
               type="button"

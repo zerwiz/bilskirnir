@@ -165,5 +165,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS conversation_settings (
   thinking_off INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (bot_id, generation)
 )`);
+// plan 259 §15.7: the model a pi bot runs on (its own, apart from its Hermes choice), and one conversation's own model.
+addColumn('bots', 'pi_provider', 'TEXT');
+addColumn('bots', 'pi_model', 'TEXT');
+addColumn('conversation_settings', 'provider', 'TEXT');
+addColumn('conversation_settings', 'model', 'TEXT');
 
 export const now = () => Date.now();

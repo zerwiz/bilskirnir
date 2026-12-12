@@ -3,7 +3,7 @@ import { hub } from './lib/hub.js';
 import type { Bot, LiveState, Row, RowBody, RowKind, Routine, Task } from './types.js';
 import { Cron } from 'croner';
 import { AGENT_TOOLSETS, storedTools } from './lib/walls.js';
-import { thinkingOff } from './conversations.js';
+import { conversationModel, thinkingOff } from './conversations.js';
 import { stopPi } from './pi-engine.js';
 
 // ---------- bots ----------
@@ -39,6 +39,9 @@ export function toBot(r: any): Bot {
     voiceLanguage: r.voice_language ?? 'auto',
     model: r.model ?? null,
     provider: r.provider ?? null,
+    engine: r.engine === 'pi' ? 'pi' : 'hermes',
+    piModel: r.pi_provider && r.pi_model ? `${r.pi_provider}/${r.pi_model}` : null,
+    conversationModel: (() => { const m = conversationModel(r.id, r.generation); return m ? `${m.provider}/${m.model}` : null; })(),
     generation: r.generation,
     unread: r.unread,
     lastPreview: lastPreview ? lastPreview.slice(0, 140) : null,

@@ -1,4 +1,5 @@
-import { thinkingOff } from '../conversations.js';
+import { conversationModel, thinkingOff } from '../conversations.js';
+import { refusal } from '../models/catalogue.js';
 import { env } from '../env.js';
 import { houseSoul, mcpToken } from '../engine.js';
 import { piSession, piTools, writePiHome, type PiChoice, type PiEvent, type PiSession, type SpawnSpec } from '../pi-engine.js';
@@ -74,13 +75,18 @@ async function answerUi(s: PiSession, ev: PiEvent, c: PiTurnCtx, rowSeq: number 
   s.write({ type: 'extension_ui_response', id: ev.id, confirmed: d === 'allow' });
 }
 
-/** The model a bot's pi turn asks for: the bot's own choice, or pi's default when it has none. */
+/** The model a pi turn asks for: the conversation's own, else the bot's, else pi's default (null). */
 export function piChoiceFor(bot: any): PiChoice | null {
-  return bot.provider && bot.model ? { provider: String(bot.provider), model: String(bot.model) } : null;
+  return conversationModel(bot.id, bot.generation)
+    ?? (bot.pi_provider && bot.pi_model ? { provider: String(bot.pi_provider), model: String(bot.pi_model) } : null);
 }
 
 export async function piTurn(c: PiTurnCtx): Promise<void> {
-  const spec = await piSpecFor(c.botId, c.userId, c.bot, c.choice === undefined ? piChoiceFor(c.bot) : c.choice);
+  const choice = c.choice === undefined ? piChoiceFor(c.bot) : c.choice;
+  // the model law: a model the catalogue does not list is refused, before pi is asked
+  const no = choice ? await refusal(choice.provider, choice.model) : null;
+  if (no) throw new Error(`${no} Choose another model in the Engine panel.`);
+  const spec = await piSpecFor(c.botId, c.userId, c.bot, choice);
   if (c.ctrl.signal.aborted) throw new Error('interrupted');
   const s = await piSession(spec);
   s.busy = true;

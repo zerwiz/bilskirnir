@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { requireUser, type AuthVars } from './lib/auth.js';
 import { emitBot, getBotRow } from './store.js';
-import { conversationRows, conversations, episodeLine, exportMarkdown, searchConversations, setThinkingOff } from './conversations.js';
+import { conversationRows, conversations, episodeLine, exportMarkdown, searchConversations, setConversationModel, setThinkingOff } from './conversations.js';
+import { refusal, splitModel } from './models/catalogue.js';
 import { door, lastLine, run } from './lib/ymir.js';
 
 /** /api/conversations/:bot: an agent's conversations, for its owner only. */
@@ -33,6 +34,27 @@ conversationsApi.put('/:bot/thinking', async (c) => {
   setThinkingOff(b.id, b.generation, off);
   emitBot(b.id);
   return c.json({ ok: true, off });
+});
+
+/**
+ * The model of the conversation that is open now (plan 259 §15.7), switchable inside it: { model: "provider/model" },
+ * or null to follow the agent's own. Only for an agent on pi; a model the catalogue lacks is refused.
+ */
+conversationsApi.put('/:bot/model', async (c) => {
+  const b = own(c);
+  if (!b || b.kind === 'room') return c.json({ error: 'not found' }, 404);
+  if (b.engine !== 'pi') return c.json({ error: `${b.name} runs on Hermes; its model is chosen in the Engine panel.` }, 409);
+  const { model } = await c.req.json<{ model?: unknown }>().catch(() => ({ model: undefined }));
+  if (model !== null && typeof model !== 'string') return c.json({ error: 'Say model: "provider/model", or null.' }, 400);
+  const pick = typeof model === 'string' ? splitModel(model.trim()) : null;
+  if (typeof model === 'string' && !pick) return c.json({ error: 'Name the model as provider/model.' }, 400);
+  if (pick) {
+    const no = await refusal(pick.provider, pick.model);
+    if (no) return c.json({ error: no }, 409);
+  }
+  setConversationModel(b.id, b.generation, pick);
+  emitBot(b.id);
+  return c.json({ ok: true, model: pick ? `${pick.provider}/${pick.model}` : null });
 });
 
 conversationsApi.get('/:bot/:generation/export', (c) => {

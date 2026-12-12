@@ -4,6 +4,7 @@ import { configApi, type ModelsView } from '../lib/configApi';
 import { useStore } from '../store';
 import { Icon } from './Icon';
 import { PickList } from './PickList';
+import { PiEngineSettings } from './PiEngineSettings';
 
 const STATUS: Record<EngineInfo['status'], string> = { ready: 'ready', starting: 'starting', stopped: 'stopped', error: 'error' };
 
@@ -87,6 +88,14 @@ export function EngineSettings({ bot }: { bot: Bot }) {
     return () => clearInterval(t);
   }, [starting, load]);
 
+  // A pi engine's process comes and goes with the conversation: what it is doing (memory, the quiet stop) is read again.
+  const onPi = engine?.engine === 'pi';
+  useEffect(() => {
+    if (!onPi) return;
+    const t = setInterval(() => load(true), 10_000);
+    return () => clearInterval(t);
+  }, [onPi, load]);
+
   // Signing in happens on the bot's computer. Check while that view is open, and once more when it closes.
   useEffect(() => {
     if (!signingIn) return;
@@ -106,6 +115,14 @@ export function EngineSettings({ bot }: { bot: Bot }) {
             </>
           )}
         </div>
+      </div>
+    );
+  }
+
+  if (engine.engine === 'pi') {
+    return (
+      <div className="panel-card engine">
+        <PiEngineSettings bot={bot} engine={engine} onEngine={(e) => apply(e, true)} />
       </div>
     );
   }

@@ -42,6 +42,12 @@ export interface Bot {
   /** Hermes engine: model id and provider for this bot; null = the engine's default. */
   model: string | null;
   provider: string | null;
+  /** Which engine runs this bot's chat (plan 259 §15.7). */
+  engine: 'hermes' | 'pi';
+  /** pi: the bot's model as "provider/model"; null = pi's own default. */
+  piModel: string | null;
+  /** pi: the model of the conversation that is open now, when it has one of its own. */
+  conversationModel: string | null;
   generation: number;
   unread: number;
   lastPreview: string | null;
@@ -214,6 +220,18 @@ export interface EngineProvider {
   connected: boolean;
   /** Suggested model ids for this provider. */
   models: string[];
+}
+
+/** The models pi may run, from the house's catalogue (bin/model/catalog.sh), plan 259 §15.7. */
+export interface CatalogueModel { id: string; context: string; maxOut: string }
+export interface CatalogueProvider { id: string; local: boolean; models: CatalogueModel[] }
+export interface Catalogue {
+  state: 'live' | 'cached' | 'down' | 'not set';
+  /** When the providers were read. */
+  at: number | null;
+  providers: CatalogueProvider[];
+  /** Why it is cached, down or not set, in words. */
+  why: string | null;
 }
 
 /** What a pi engine's open conversation is doing (plan 259 §15.7). */

@@ -18,6 +18,18 @@ export function setThinkingOff(botId: string, generation: number, off: boolean) 
     .run(botId, generation, off ? 1 : 0);
 }
 
+/** The model this conversation runs on, when it has one of its own (plan 259 §15.7). */
+export function conversationModel(botId: string, generation: number): { provider: string; model: string } | null {
+  const r = db.prepare('SELECT provider, model FROM conversation_settings WHERE bot_id=? AND generation=?').get(botId, generation) as any;
+  return r?.provider && r?.model ? { provider: r.provider, model: r.model } : null;
+}
+
+export function setConversationModel(botId: string, generation: number, choice: { provider: string; model: string } | null) {
+  db.prepare(`INSERT INTO conversation_settings(bot_id,generation,provider,model) VALUES (?,?,?,?)
+    ON CONFLICT(bot_id,generation) DO UPDATE SET provider=excluded.provider, model=excluded.model`)
+    .run(botId, generation, choice?.provider ?? null, choice?.model ?? null);
+}
+
 /** The run's `reasoning` setting: off for this conversation, else the agent's effort. Hermes reads it nested. */
 export const reasoningFor = (botId: string, generation: number, effort: string | null) =>
   (thinkingOff(botId, generation) ? { enabled: false } : { effort: effort ?? 'medium' });

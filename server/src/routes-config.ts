@@ -15,6 +15,7 @@ import { orgo } from './orgo.js';
 import { openTerminal } from './desk.js';
 import { engineHome, engineInfo, engineKind, forgetEngineOptions, reloadEngine, restartEngine, stopOwnScreen, switchEngine } from './engine.js';
 import { stopPi } from './pi-engine.js';
+import { catalogue, refusal, splitModel } from './models/catalogue.js';
 import { detect, forBrowser, PRESETS, readChoices, modelsDirFor } from './models/detect.js';
 import { addProvider, choose, chooseFallback, readFallback, removeProvider } from './models/choose.js';
 import { listMemories } from './engine-memory.js';
@@ -262,6 +263,26 @@ configApi.post('/bots/:id/model', async (c) => {
   } catch (e: any) {
     return c.json({ error: String(e?.message ?? e).slice(0, 300) }, 400);
   }
+});
+
+/** The models pi may run (plan 259 §15.7): the house's catalogue, with its state (live, cached, down, not set). */
+configApi.get('/models/pi', async (c) => c.json({ catalogue: await catalogue(c.req.query('fresh') === '1') }));
+
+/** A pi bot's own model ({ model: "provider/model" }, or null for pi's default). A model the catalogue lacks is refused. */
+configApi.put('/bots/:id/pi-model', async (c) => {
+  const b = ownBot(c.get('user').id, c.req.param('id'));
+  if (!b) return c.json({ error: 'not found' }, 404);
+  const p = await c.req.json<{ model?: unknown }>().catch(() => ({} as { model?: unknown }));
+  if (p.model !== null && typeof p.model !== 'string') return c.json({ error: 'Say model: "provider/model", or null.' }, 400);
+  const pick = typeof p.model === 'string' ? splitModel(p.model.trim()) : null;
+  if (typeof p.model === 'string' && !pick) return c.json({ error: 'Name the model as provider/model.' }, 400);
+  if (pick) {
+    const no = await refusal(pick.provider, pick.model);
+    if (no) return c.json({ error: no }, 409);
+  }
+  db.prepare('UPDATE bots SET pi_provider=?, pi_model=?, updated_at=? WHERE id=?').run(pick?.provider ?? null, pick?.model ?? null, now(), b.id);
+  emitBot(b.id);
+  return c.json({ engine: await engineInfo(b.id) });
 });
 
 /**

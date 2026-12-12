@@ -1,4 +1,4 @@
-import type { Bot, ComputerState, EngineInfo, LibraryFile, Memory, Routine, Skill, Task, Toolkit } from '@shared/types';
+import type { Bot, Catalogue, ComputerState, EngineInfo, LibraryFile, Memory, Routine, Skill, Task, Toolkit } from '@shared/types';
 import { ApiError } from './api';
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -89,6 +89,12 @@ export const configApi = {
   setEngine: (botId: string, p: { provider?: string | null; model?: string | null }) => req<{ engine: EngineInfo }>('PATCH', `/bots/${botId}/engine`, p),
   /** Opens the provider's sign-in flow in a terminal on the bot's screen. */
   engineLogin: (botId: string, provider?: string) => req<{ ok: true }>('POST', `/bots/${botId}/engine/login`, provider ? { provider } : {}),
+  /** Which engine runs this bot's chat: pi or Hermes (plan 259 §15.7). */
+  switchEngine: (botId: string, to: 'pi' | 'hermes') => req<{ engine: EngineInfo }>('POST', `/bots/${botId}/engine/switch`, { to }),
+  /** The models pi may run: the house's catalogue and its state. */
+  piCatalogue: (fresh = false) => req<{ catalogue: Catalogue }>('GET', `/models/pi${fresh ? '?fresh=1' : ''}`),
+  /** A pi bot's own model ("provider/model"), or null for pi's default. */
+  setPiModel: (botId: string, model: string | null) => req<{ engine: EngineInfo }>('PUT', `/bots/${botId}/pi-model`, { model }),
   restartEngine: (botId: string) => req<{ engine: EngineInfo }>('POST', `/bots/${botId}/engine/restart`),
   /** Stops the private screen the agent runs for itself, so its computer work shows on the screen in the app. */
   stopOwnScreen: (botId: string) => req<{ engine: EngineInfo }>('POST', `/bots/${botId}/engine/screen/stop`),
@@ -135,6 +141,8 @@ export interface Conversation { generation: number; current: boolean; messages: 
 export interface ConversationHit { generation: number; current: boolean; seq: number; role: 'user' | 'assistant'; snippet: string; at: number }
 export const conversationsApi = {
   thinking: (botId: string, off: boolean) => req<{ ok: true; off: boolean }>('PUT', `/conversations/${botId}/thinking`, { off }),
+  /** The open conversation's own model on pi ("provider/model"), or null to follow the agent's. */
+  model: (botId: string, model: string | null) => req<{ ok: true; model: string | null }>('PUT', `/conversations/${botId}/model`, { model }),
   exportUrl: (botId: string, generation: number) => `/api/conversations/${botId}/${generation}/export`,
   remember: (botId: string, generation: number) => req<{ ok: true; line: string }>('POST', `/conversations/${botId}/${generation}/remember`),
   list: (botId: string) => req<{ conversations: Conversation[] }>('GET', `/conversations/${botId}`),
