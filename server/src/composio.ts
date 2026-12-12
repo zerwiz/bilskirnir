@@ -126,6 +126,14 @@ export const isReadOnlySlug = (slug: string) => READ_RE.test(slug.toUpperCase())
 
 // ---------- sign-in via Composio-managed Google (Gmail) connection ----------
 
+/**
+ * Is Google sign-in through Composio really there? A key must be set and look like a key (a placeholder shorter
+ * than 16 characters is not one), and Composio must not have refused it since this server started.
+ */
+let googleRefused: string | null = null;
+export const googleLoginReady = () => env.composioKey !== 'unset' && env.composioKey.length >= 16 && !googleRefused;
+export const refuseGoogleLogin = (why: string) => { googleRefused = why; };
+
 export async function startGoogleLogin(provisionalUserId: string, callbackUrl: string) {
   const session = await composio.create(provisionalUserId, { manageConnections: false } as any);
   const req = await (session as any).authorize('gmail', { callbackUrl });
