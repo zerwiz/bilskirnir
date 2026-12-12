@@ -34,3 +34,11 @@ composer's mic button was also drawn and touched at 28 px, under the house's 44 
 
 `server/src/voice-house.ts`, `server/test/hands-ear.test.ts`, `web/src/styles/voice.css`,
 `tests/dictation-window.mjs`, `README.md`, `docs/ARCHITECTURE.md`.
+
+## Review fixes (2026-12-12, the design steward's review)
+
+The first fix grew each 28 px round button's touch zone to 44 px with an invisible ring, but the buttons sit 8 px
+apart, so neighbouring zones overlapped and a tap between them went to whichever came later. Now, on a touch screen
+(`pointer: coarse`), the composer's round buttons are drawn at 44 px, and a mouse keeps the 28 px circles (above the
+24 px floor) with their gap. `tests/dictation-window.mjs` checks the mic's drawn size (44 px on the phone, 24 px with
+a mouse) and that no other control lies over any edge of it. Both widths ok, the words arriving through the real ear.

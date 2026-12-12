@@ -87,6 +87,8 @@
 .panel-row--call { gap: 8px; color: var(--color-ink); font-size: 13px; }
 .panel-row--call.is-active { color: var(--color-danger); }
 .voice-error { padding: 4px 12px 8px; font-size: 12px; color: var(--color-danger); }
-/* the composer's round buttons are drawn at 28 px but answer a 44 px touch (the house's target size, plan 259 §15.15) */
-.composer__btn { position: relative; }
-.composer__btn::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+/* on a touch screen the composer's round buttons are drawn at the house's 44 px target (plan 259 §15.15), so a finger
+   lands on one button only; a mouse keeps the 28 px circle (above the 24 px floor) and their 8 px gap */
+@media (pointer: coarse) {
+  .composer__btn { width: 44px; height: 44px; }
+}

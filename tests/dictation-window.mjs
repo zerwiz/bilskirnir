@@ -29,11 +29,12 @@ for (const s of [{ width: 1440, height: 900, mobile: false }, { width: 390, heig
   await mic.waitFor({ timeout: 20000 });
   const box = await mic.boundingBox();
   const fails = [];
-  // the hit area, measured where a finger lands: 21 px from the centre on each side must still be the mic
-  const reach = box ? await page.evaluate(({ x, y }) => [[21, 0], [-21, 0], [0, 21], [0, -21]].every(([dx, dy]) => {
-    const el = document.elementFromPoint(x + dx, y + dy); return !!el?.closest('[aria-label="Dictate"]');
-  }), { x: box.x + box.width / 2, y: box.y + box.height / 2 }) : false;
-  if (!reach) fails.push(`the mic button does not answer a 44 px touch (drawn ${box ? Math.round(box.height) : 0}px)`);
+  // a touch screen draws the mic at 44 px; a mouse at 28 px, above the 24 px floor; and no other button sits under it
+  const want = s.mobile ? 43.5 : 24;
+  if (!box || box.height < want || box.width < want) fails.push(`the mic button is ${box ? Math.round(box.width) : 0}x${box ? Math.round(box.height) : 0}px, under ${Math.ceil(want)}`);
+  const alone = box ? await page.evaluate(({ x, y, w, h }) => [[x + 1, y + h / 2], [x + w - 1, y + h / 2], [x + w / 2, y + 1], [x + w / 2, y + h - 1]].every(([px, py]) =>
+    !!document.elementFromPoint(px, py)?.closest('[aria-label="Dictate"]')), { x: box.x, y: box.y, w: box.width, h: box.height }) : false;
+  if (!alone) fails.push('another control sits over the mic button');
   await mic.click();
   await page.getByRole('button', { name: 'Stop dictation' }).waitFor({ timeout: 10000 });
   await page.waitForTimeout(9000);
