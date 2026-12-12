@@ -216,9 +216,26 @@ export interface EngineProvider {
   models: string[];
 }
 
-/** The Hermes agent that runs one bot. */
+/** What a pi engine's open conversation is doing (plan 259 §15.7). */
+export interface PiEngineStatus {
+  running: boolean;
+  pid: number | null;
+  /** Resident memory of the conversation's pi, in MB. */
+  rssMb: number | null;
+  /** When it stops for quiet, if nothing more is said. */
+  stopsAt: number | null;
+  /** provider/model the running pi is on. */
+  model: string | null;
+  lastStop: { at: number; reason: string } | null;
+}
+
+/** The engine that runs one bot: a Hermes agent, or pi. */
 export interface EngineInfo {
   botId: string;
+  /** Which engine runs this bot's chat. */
+  engine: 'hermes' | 'pi';
+  /** Only for a pi bot. */
+  pi?: PiEngineStatus;
   /** Hermes profile name ('default' for the primary bot). */
   profile: string;
   status: 'ready' | 'starting' | 'stopped' | 'error';

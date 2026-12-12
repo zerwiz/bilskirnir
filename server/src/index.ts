@@ -31,6 +31,7 @@ import { configApi } from './routes-config.js';
 import { startIdleWatcher } from './idle.js';
 import { mcpApi } from './mcp.js';
 import { initEngines } from './engine.js';
+import { stopAllPi } from './pi-engine.js';
 
 if (!desSelfTest()) throw new Error('DES self-test failed');
 initSubagents();
@@ -78,3 +79,8 @@ initProactive(enqueue);
 } else console.log('[grokbot] scheduler disabled (GROKBOT_NO_SCHEDULER=1)');
 startIdleWatcher();
 initEngines();
+
+// plan 259 §15.7: every conversation's pi is closed on the way out (its session file keeps the conversation)
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(sig, () => { void stopAllPi('the hall stopped').finally(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
+}

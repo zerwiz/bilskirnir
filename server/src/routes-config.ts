@@ -13,7 +13,8 @@ import { computerState, readyScreen, resetBotScreen } from './computer.js';
 import { box } from './box.js';
 import { orgo } from './orgo.js';
 import { openTerminal } from './desk.js';
-import { engineHome, engineInfo, engineKind, forgetEngineOptions, reloadEngine, restartEngine, stopOwnScreen } from './engine.js';
+import { engineHome, engineInfo, engineKind, forgetEngineOptions, reloadEngine, restartEngine, stopOwnScreen, switchEngine } from './engine.js';
+import { stopPi } from './pi-engine.js';
 import { detect, forBrowser, PRESETS, readChoices, modelsDirFor } from './models/detect.js';
 import { addProvider, choose, chooseFallback, readFallback, removeProvider } from './models/choose.js';
 import { listMemories } from './engine-memory.js';
@@ -263,9 +264,33 @@ configApi.post('/bots/:id/model', async (c) => {
   }
 });
 
+/**
+ * Which engine runs this bot's chat (plan 259 §15.7): { to: 'pi' } or { to: 'hermes' }. One control per bot; nothing of
+ * the other engine is removed.
+ */
+configApi.post('/bots/:id/engine/switch', async (c) => {
+  const b = ownBot(c.get('user').id, c.req.param('id'));
+  if (!b) return c.json({ error: 'not found' }, 404);
+  const p = await c.req.json<{ to?: string }>().catch(() => ({} as { to?: string }));
+  if (p.to !== 'pi' && p.to !== 'hermes') return c.json({ error: 'Say which engine: pi or hermes.' }, 400);
+  try {
+    await switchEngine(b.id, p.to);
+    db.prepare('UPDATE bots SET updated_at=? WHERE id=?').run(now(), b.id);
+    emitBot(b.id);
+    return c.json({ engine: await engineInfo(b.id) });
+  } catch (e: any) {
+    return c.json({ error: String(e?.message ?? e).slice(0, 300) }, 409);
+  }
+});
+
 configApi.post('/bots/:id/engine/restart', async (c) => {
   const b = ownBot(c.get('user').id, c.req.param('id'));
   if (!b) return c.json({ error: 'not found' }, 404);
+  // pi: the conversation's process is closed; the next message starts it again with the whole conversation
+  if (engineKind(b.id) === 'pi') {
+    await stopPi(b.id, undefined, 'restarted');
+    return c.json({ engine: await engineInfo(b.id) });
+  }
   // The primary agent serves more than this app (its messaging runs through the same process), so it is never restarted from here.
   if (engineKind(b.id) !== 'managed') return c.json({ error: `${b.name} runs on the computer's own agent, which this app does not restart.` }, 409);
   try {
