@@ -14,3 +14,4 @@ jobs:
       - run: bash tests/data-home.sh && bash tests/update-keeps.sh
       - run: bash tests/cloth-sync.sh
       - run: bash tests/style-guard.sh
+      - run: bash tests/house-parts.sh
