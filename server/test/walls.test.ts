@@ -8,7 +8,7 @@ import { freePort, ground, hallEnv, raise, start } from './hall-under-test.js';
 
 test('loopback names are loopback, anything else is not', () => {
   for (const h of ['127.0.0.1', '127.9.9.9', 'localhost', '::1', '[::1]']) assert.equal(isLoopbackHost(h), true, h);
-  for (const h of ['0.0.0.0', '::', '10.0.0.4', '127.0.0.1.example.com', 'hall.example', '']) assert.equal(isLoopbackHost(h), false, h);
+  for (const h of ['0.0.0.0', '::', '192.0.2.4', '127.0.0.1.example.com', 'hall.example', '']) assert.equal(isLoopbackHost(h), false, h);
   assert.equal(bootRefusal('0.0.0.0', ''), null);
 });
 
