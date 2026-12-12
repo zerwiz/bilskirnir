@@ -203,7 +203,11 @@ export function HouseDraftCard({ row, body }: { row: Row; body: Card<'draft'> })
         </div>
       ) : (
         <div className={`draft-block__outcome is-${body.status}`}>
-          {body.status === 'handed' ? 'Handed to the letters gate. It is sent only when you say yes there.' : body.status === 'discarded' ? 'Closed unsent.' : 'Sent.'}
+          {body.status === 'handed' ? 'Handed to the letters gate. It is sent only when you say yes there.'
+            : body.status === 'discarded' ? 'Closed unsent.'
+            // the hall never sends: only the letters gate can, and only it can say so
+            : body.status === 'sent' ? 'Sent by the letters gate.'
+            : `Status: ${body.status}`}
         </div>
       )}
       {body.status === 'edited' && open && <p className="draft-block__said">Your edits went to {botName}.</p>}

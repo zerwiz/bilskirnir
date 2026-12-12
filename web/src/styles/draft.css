@@ -4,11 +4,11 @@
   box-shadow: var(--ymir-bevel); overflow: hidden; }
 .draft-block__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ymir-space-2);
   padding: var(--ymir-space-3) var(--ymir-space-3) var(--ymir-space-2); border-bottom: var(--ymir-border); }
-.draft-block__kind { font-family: var(--ymir-font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ymir-text-2); }
-.draft-block__note { font-size: 13px; color: var(--ymir-text-1); }
+.draft-block__kind { font: var(--ymir-s-mono-s) var(--ymir-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ymir-text-2); }
+.draft-block__note { font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); }
 .draft-block__fields { display: grid; gap: var(--ymir-space-2); padding: var(--ymir-space-3); }
 .draft-block__field { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--ymir-space-2); }
-.draft-block__field > span { font-family: var(--ymir-font-mono); font-size: 12px; color: var(--ymir-text-2); }
+.draft-block__field > span { font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); }
 .draft-block__field--text { grid-template-columns: minmax(0, 1fr); }
 .draft-block input, .draft-block textarea { width: 100%; min-height: 44px; padding: var(--ymir-space-2) var(--ymir-space-3);
   border: var(--ymir-border); border-radius: var(--ymir-radius); background: var(--ymir-bg-sunk); color: var(--ymir-text-0);
@@ -18,6 +18,6 @@
 .draft-block input:disabled, .draft-block textarea:disabled { color: var(--ymir-text-1); }
 .draft-block__actions { display: flex; flex-wrap: wrap; gap: var(--ymir-space-2); padding: 0 var(--ymir-space-3) var(--ymir-space-3); }
 .draft-block__actions .btn { min-height: 44px; flex: 1 1 auto; }
-.draft-block__outcome { padding: 0 var(--ymir-space-3) var(--ymir-space-3); font-size: 14px; color: var(--ymir-text-0); }
-.draft-block__said { margin: 0; padding: 0 var(--ymir-space-3) var(--ymir-space-3); font-size: 13px; color: var(--ymir-text-1); }
+.draft-block__outcome { padding: 0 var(--ymir-space-3) var(--ymir-space-3); font: var(--ymir-s-mono-m) var(--ymir-font-body); color: var(--ymir-text-0); }
+.draft-block__said { margin: 0; padding: 0 var(--ymir-space-3) var(--ymir-space-3); font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); }
 .draft-block__said.is-refused { color: var(--ymir-danger-text, var(--ymir-text-0)); }
