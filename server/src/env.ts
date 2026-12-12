@@ -71,6 +71,15 @@ export const env = {
   mcpBaseUrl: (process.env.MCP_BASE_URL ?? `http://127.0.0.1:${process.env.PORT ?? 8787}`).replace(/\/+$/, ''),
   /** Extra MCP servers every managed bot gets, as a JSON object of Hermes `mcp_servers` entries (e.g. X's XMCP). */
   extraMcpServers: process.env.EXTRA_MCP_SERVERS ?? '',
+  // ---- the pi engine (plan 259 §15.7): one `pi --mode rpc` per conversation ----
+  /** The `pi` CLI. A bare name is looked up on PATH. */
+  piBin: process.env.PI_BIN || 'pi',
+  /** Where each pi agent's folder lives (its sign-in links, settings, sessions and workspace). */
+  piDir: physical(process.env.PI_ENGINES_DIR || new URL('../../data/pi', import.meta.url).pathname),
+  /** pi's own config folder, whose sign-ins and providers every pi agent of the hall shares. */
+  piAgentSource: process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), '.pi', 'agent'),
+  /** A conversation's pi stops after this long without a message (plan 259 §15.7: a quiet hour). */
+  piIdleMs: Math.max(5_000, Number(process.env.BILSKIRNIR_PI_IDLE_MS ?? 3_600_000) || 3_600_000),
   primaryBotName: process.env.PRIMARY_BOT_NAME || 'unnamed',
   primaryBotLabel: process.env.PRIMARY_BOT_LABEL || '',
 

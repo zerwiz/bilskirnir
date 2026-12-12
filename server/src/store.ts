@@ -4,6 +4,7 @@ import type { Bot, LiveState, Row, RowBody, RowKind, Routine, Task } from './typ
 import { Cron } from 'croner';
 import { AGENT_TOOLSETS, storedTools } from './lib/walls.js';
 import { thinkingOff } from './conversations.js';
+import { stopPi } from './pi-engine.js';
 
 // ---------- bots ----------
 
@@ -28,7 +29,7 @@ export function toBot(r: any): Bot {
     mode: r.mode,
     isPrimary: !!r.is_primary,
     tools: storedTools(r.tools) ?? [...AGENT_TOOLSETS],
-    toolsEditable: r.engine === 'managed',
+    toolsEditable: r.engine === 'managed' || r.engine === 'pi',
     kind: r.kind === 'room' ? 'room' : 'agent',
     pinned: !!r.pinned,
     effort: r.effort,
@@ -125,6 +126,8 @@ export function clearConversation(botId: string) {
   const b = getBotRow(botId);
   db.prepare('UPDATE bots SET generation = generation + 1, next_seq = 1 WHERE id=?').run(botId);
   db.prepare('DELETE FROM pending_turns WHERE bot_id=?').run(botId);
+  // the old conversation's pi is closed; its session file keeps it, should it ever be opened again
+  void stopPi(botId, b.generation, 'new conversation');
   hub.emit(b.user_id, { type: 'cleared', botId, generation: b.generation + 1 });
 }
 

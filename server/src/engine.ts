@@ -9,6 +9,7 @@ import { cdpUrlFor, screenFor } from './computer.js';
 import { db } from './db.js';
 import { env } from './env.js';
 import { storedTools } from './lib/walls.js';
+import { piStatus, removePi, stopPi } from './pi-engine.js';
 import type { EngineInfo, EngineProvider } from './types.js';
 
 /**
@@ -22,7 +23,7 @@ import type { EngineInfo, EngineProvider } from './types.js';
  *   outside ~/.hermes, so Hermes treats it as a separate tenant beside the primary gateway.
  */
 
-export type EngineKind = 'primary' | 'managed';
+export type EngineKind = 'primary' | 'managed' | 'pi';
 export interface Engine { kind: EngineKind; url: string; key: string; home: string }
 
 const botRow = (botId: string) => db.prepare('SELECT * FROM bots WHERE id=?').get(botId) as any;
@@ -67,7 +68,7 @@ export function primaryBotId(): string | null {
 
 export function engineKind(botId: string): EngineKind | null {
   const e = botRow(botId)?.engine;
-  return e === 'primary' || e === 'managed' ? e : null;
+  return e === 'primary' || e === 'managed' || e === 'pi' ? e : null;
 }
 
 const homeFor = (botId: string) => path.join(env.enginesDir, botId);
@@ -92,13 +93,43 @@ function freePort(): number {
 export function assignEngine(botId: string): EngineKind {
   const b = botRow(botId);
   if (!b) throw new Error('bot not found');
-  if (b.engine === 'primary' || b.engine === 'managed') return b.engine;
+  if (b.engine === 'primary' || b.engine === 'managed' || b.engine === 'pi') return b.engine;
+  return assignHermes(botId);
+}
+
+/** A Hermes engine for this bot: the machine's own agent if no bot holds it yet, otherwise a gateway of its own. */
+function assignHermes(botId: string): 'primary' | 'managed' {
+  const b = botRow(botId);
+  if (b.engine_port) {
+    db.prepare("UPDATE bots SET engine='managed' WHERE id=?").run(botId);
+    return 'managed';
+  }
   if (!primaryBotId()) {
     db.prepare("UPDATE bots SET engine='primary', engine_port=NULL WHERE id=?").run(botId);
     return 'primary';
   }
   db.prepare("UPDATE bots SET engine='managed', engine_port=? WHERE id=?").run(freePort(), botId);
   return 'managed';
+}
+
+/**
+ * Move a bot to another engine (plan 259 §15.7): 'pi', or back to 'hermes'. Nothing of the other engine is removed:
+ * a Hermes home and its gateway stay where they are, and a pi's session files stay for when it comes back.
+ */
+export async function switchEngine(botId: string, to: 'pi' | 'hermes'): Promise<EngineKind> {
+  const b = botRow(botId);
+  if (!b) throw new Error('bot not found');
+  if (b.kind === 'room') throw new Error('A group chat has no agent of its own.');
+  if (to === 'pi') {
+    if (b.engine !== 'pi') db.prepare("UPDATE bots SET engine='pi' WHERE id=?").run(botId);
+    return 'pi';
+  }
+  if (b.engine === 'primary' || b.engine === 'managed') return b.engine;
+  await stopPi(botId, undefined, 'moved to Hermes');
+  db.prepare('UPDATE bots SET engine=NULL WHERE id=?').run(botId);
+  const kind = assignHermes(botId);
+  if (kind === 'managed') provisionEngine(botId);
+  return kind;
 }
 
 // ---------- a managed bot's Hermes home ----------
@@ -129,6 +160,21 @@ function soul(b: any, existing?: string): string {
   const f = path.join(homeFor(b.id), '.soul-in');
   if (existing !== undefined) { fs.writeFileSync(f, existing); args.push('--existing', f); }
   try { return house(args); } finally { try { fs.rmSync(f); } catch { /* none */ } }
+}
+
+const soulCache = new Map<string, { key: string; text: string }>();
+/** The house soul of a bot, for an engine that takes it as text (pi). Empty when it cannot be rendered. */
+export function houseSoul(botId: string): string {
+  const b = botRow(botId);
+  if (!b) return '';
+  const key = JSON.stringify([b.name, b.label, b.description]);
+  const hit = soulCache.get(botId);
+  if (hit?.key === key) return hit.text;
+  let text = '';
+  try { text = house(['soul', '--name', b.name, '--role', roleOf(b), '--description', b.description ?? '']).trim(); }
+  catch (e: any) { console.warn(`[engine] no soul for ${b.name}: ${String(e?.message ?? e).split('\n')[0]}`); }
+  soulCache.set(botId, { key, text });
+  return text;
 }
 
 /** Rewrite the persona file after a rename or a new description. The primary agent keeps its own. */
@@ -416,7 +462,7 @@ function ensureManaged(botId: string): Promise<void> {
 }
 
 /** Where to send this bot's turns. Starts its gateway if it is not running. */
-export async function engineFor(botId: string): Promise<Engine> {
+export async function engineFor(botId: string): Promise<Engine & { kind: 'primary' | 'managed' }> {
   let kind = engineKind(botId);
   if (!kind) {
     const b = botRow(botId);
@@ -424,6 +470,7 @@ export async function engineFor(botId: string): Promise<Engine> {
     if (b.kind === 'room') throw new Error('A group chat has no agent of its own.');
     kind = assignEngine(botId);
   }
+  if (kind === 'pi') throw new Error('This agent runs on pi, not on a Hermes gateway.');
   if (kind === 'primary') return { kind, url: env.hermesUrl, key: primaryKey(), home: env.hermesHome };
   const url = managedUrl(botId);
   if (!(await healthy(url, 1500)) || !managedKey(botId)) await ensureManaged(botId);
@@ -520,6 +567,7 @@ export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ou
 
 /** The bot is gone: stop its gateway and delete its home. The primary agent is left alone. */
 export async function removeEngine(botId: string): Promise<void> {
+  await removePi(botId).catch((e) => console.warn('[pi] remove failed', e?.message ?? e));
   const home = homeFor(botId);
   if (!fs.existsSync(home)) return;
   await starting.get(botId)?.catch(() => {});
@@ -580,8 +628,14 @@ export async function engineInfo(botId: string): Promise<EngineInfo> {
   const b = botRow(botId);
   if (!b) throw new Error('bot not found');
   const kind = engineKind(botId);
-  const base: EngineInfo = { botId, profile: kind === 'primary' ? 'default' : botId, status: 'stopped', error: null, model: b.model ?? null, provider: b.provider ?? null, version: null, providers: [], ownScreen: kind ? ownScreenOn(botId) : false };
+  const base: EngineInfo = { botId, engine: kind === 'pi' ? 'pi' : 'hermes', profile: kind === 'primary' ? 'default' : botId, status: 'stopped', error: null, model: b.model ?? null, provider: b.provider ?? null, version: null, providers: [], ownScreen: kind && kind !== 'pi' ? ownScreenOn(botId) : false };
   if (!kind) return { ...base, status: 'error', error: 'This room has no agent behind it.' };
+  if (kind === 'pi') {
+    // pi has no gateway to ask: it is "ready" when its binary runs, and its conversation's process is described as is.
+    const pi = piStatus(botId, b.generation);
+    const v = await piVersion();
+    return { ...base, profile: 'pi', status: v.ok ? 'ready' : 'error', error: v.ok ? null : v.error, version: v.ok ? v.version : null, pi };
+  }
 
   let e: { url: string; key: string };
   if (kind === 'primary') e = { url: env.hermesUrl, key: primaryKey() };
@@ -610,6 +664,21 @@ export async function engineInfo(botId: string): Promise<EngineInfo> {
     provider: b.provider ?? data?.provider ?? null,
     providers: toProviders(data),
   };
+}
+
+let piVersionCache: { at: number; v: { ok: true; version: string } | { ok: false; error: string } } | null = null;
+/** `pi --version`, remembered for a minute: whether the pi engine can start at all on this machine. */
+function piVersion(): Promise<{ ok: true; version: string } | { ok: false; error: string }> {
+  if (piVersionCache && Date.now() - piVersionCache.at < 60_000) return Promise.resolve(piVersionCache.v);
+  return new Promise((resolve) => {
+    execFile(env.piBin, ['--version'], { timeout: 15_000 }, (err, out) => {
+      const v = err
+        ? { ok: false as const, error: `pi does not run here (${env.piBin}): ${(err as any).code === 'ENOENT' ? 'not found' : String(err.message).slice(0, 160)}` }
+        : { ok: true as const, version: String(out).trim().split('\n').pop() ?? '' };
+      piVersionCache = { at: Date.now(), v };
+      resolve(v);
+    });
+  });
 }
 
 /** After a sign-in the provider list changes; drop what we remembered. */

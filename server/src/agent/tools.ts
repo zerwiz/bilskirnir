@@ -506,6 +506,10 @@ export function activityFor(raw: string): { kind: ActivityKind; label: string; d
     return { kind: 'connecting_service', label: 'Using a connected app' };
   }
   if (server) return { kind: 'connecting_service', label: `Using ${words(server)}`, detail: sentence(words(server)) };
+  // pi's built-in tools (plan 259 §15.7)
+  if (name === 'bash') return { kind: 'running_commands', label: 'Running commands' };
+  if (name === 'write' || name === 'edit') return { kind: 'drafting_file', label: 'Writing a file' };
+  if (name === 'read' || name === 'grep' || name === 'find' || name === 'ls') return { kind: 'working', label: 'Reading files' };
   if (name === 'terminal' || name === 'process' || name === 'execute_code') return { kind: 'running_commands', label: 'Running commands' };
   if (name === 'write_file' || name === 'patch') return { kind: 'drafting_file', label: 'Writing a file' };
   if (name === 'read_file' || name === 'search_files') return { kind: 'working', label: 'Reading files' };

@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import Database from 'better-sqlite3';
 import { instructionsFor } from './prompt.js';
+import { piTurn } from './pi-turn.js';
 import { activityFor, appToolName, humanizeSlug, policyFor } from './tools.js';
 
 /**
@@ -449,7 +450,7 @@ async function runTurn(botId: string, trigger: Trigger) {
   try {
     // The screen first: the engine's browser and computer tools point at it.
     await screenForWork(userId, botId).catch((e) => console.warn(`[computer] screen not ready for ${botId}: ${e?.message ?? e}`));
-    const engine = await engineFor(botId);
+    const hermesEngine = bot.engine === 'pi' ? null : await engineFor(botId);
     if (ctrl.signal.aborted) throw new Error('interrupted');
 
     let input = triggerText(trigger);
@@ -501,7 +502,29 @@ async function runTurn(botId: string, trigger: Trigger) {
       if (!getLive(botId).awaiting) setLive(botId, { activity: { kind: 'thinking', since: now() } });
     };
 
-    if (process.env.BILSKIRNIR_TURN_ROAD === 'responses') {
+    if (bot.engine === 'pi') {
+      await piTurn({ botId, userId, bot, input, ctrl, turn,
+        onText: (piece) => {
+          if (turn.silent) return;
+          const t = text ? piece : piece.trimStart();
+          if (!t) return;
+          text += t;
+          wroteText = true;
+          if (msgSeq === null) setLive(botId, { activity: { kind: 'working', since: now() } });
+          if (msgSeq === null || Date.now() - lastFlush > 120) flush(true);
+        },
+        onReasoning: (piece) => {
+          reasoning = (reasoning + piece).slice(-4000);
+          caption(captionFrom(reasoning));
+          if (getLive(botId).activity?.kind !== 'thinking' && !getLive(botId).awaiting && msgSeq === null) setLive(botId, { activity: { kind: 'thinking', since: now() } });
+        },
+        endMessage: (full) => { if (msgSeq !== null) closeMessage(); else if (full.trim() && !turn.silent) say(full); },
+        wroteText: () => wroteText,
+        caption: (c) => caption(c, true),
+        startTool, endTool,
+      });
+    } else if (process.env.BILSKIRNIR_TURN_ROAD === 'responses') {
+      const engine = hermesEngine!;
       const res = await fetch(`${engine.url}/v1/responses`, {
         method: 'POST',
         signal: ctrl.signal,
@@ -620,6 +643,7 @@ async function runTurn(botId: string, trigger: Trigger) {
         }
       }
     } else {
+      const engine = hermesEngine!;
       const auth: Record<string, string> = engine.key ? { authorization: `Bearer ${engine.key}` } : {};
       const sessionId = hermesSessionFor(botId, bot.generation);
       await resolveLostRun(engine, botId, bot.generation).catch(() => false);
