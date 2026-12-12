@@ -22,24 +22,25 @@ const MAX_HEIGHT = 720;
 /** The frame's own policy: nothing leaves, nothing loads from outside the page. */
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
 
-/** The cloth inside the frame: the tokens, then a quiet page that reads them. No colour is written here. */
+/** The cloth inside the frame: the tokens, then a quiet page that reads them. No colour and no size is written here;
+ *  chart series follow the cloth's order (docs/design.md §5.3): bronze, steel, bone. Blood marks only what is really bad. */
 const FRAME_STYLE = `
 html{color-scheme:dark;background:var(--ymir-bg-1)}
 html,body{margin:0;background:var(--ymir-bg-1);color:var(--ymir-text-0);font:var(--ymir-s-body) var(--ymir-font-body)}
 body{padding:var(--ymir-space-3)}
 h1,h2,h3{font-family:var(--ymir-font-head);font-weight:600;color:var(--ymir-text-0);margin:0 0 var(--ymir-space-2)}
 a{color:var(--ymir-chisel)}
-code,pre,table{font-family:var(--ymir-font-mono);font-size:13px}
+code,pre,table{font:var(--ymir-s-caption) var(--ymir-font-mono)}
 table{border-collapse:collapse}th,td{border-bottom:1px solid var(--ymir-steel-1);padding:var(--ymir-space-1) var(--ymir-space-2);text-align:start}
 th{color:var(--ymir-text-2);font-weight:500}
 .chart{display:block;max-width:100%;height:auto;overflow:visible}
-.chart text{font-family:var(--ymir-font-mono);font-size:11px;fill:var(--ymir-text-2)}
+.chart text{font:var(--ymir-s-mono-s) var(--ymir-font-mono);fill:var(--ymir-text-2)}
 .chart .label{fill:var(--ymir-text-0)}
 .chart .grid{stroke:var(--ymir-steel-1);stroke-width:1}
 .chart .axis{stroke:var(--ymir-steel-2);stroke-width:1}
 .chart .s0{fill:var(--ymir-cyan-1);stroke:var(--ymir-cyan-1)}
-.chart .s1{fill:var(--ymir-danger);stroke:var(--ymir-danger)}
-.chart .s2{fill:var(--ymir-violet-1);stroke:var(--ymir-violet-1)}
+.chart .s1{fill:var(--ymir-violet-1);stroke:var(--ymir-violet-1)}
+.chart .s2{fill:var(--ymir-text-2);stroke:var(--ymir-text-2)}
 .chart path.line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .chart .l1{stroke-dasharray:6 4}.chart .l2{stroke-dasharray:2 4}
 .chart .hit{fill:transparent;stroke:none;cursor:default}
@@ -47,15 +48,16 @@ th{color:var(--ymir-text-2);font-weight:500}
 .chart .tip{display:none}
 .chart .tip rect{fill:var(--ymir-bg-3);stroke:var(--ymir-steel-2)}
 .chart .tip text{fill:var(--ymir-text-0)}
-.title{font-family:var(--ymir-font-head);font-size:17px;font-weight:600;margin:0 0 var(--ymir-space-2)}
 .legend{display:flex;flex-wrap:wrap;gap:var(--ymir-space-3);margin:var(--ymir-space-2) 0 0;font:var(--ymir-s-caption) var(--ymir-font-mono);color:var(--ymir-text-2)}
 .legend i{display:inline-block;width:14px;height:0;border-top:3px solid;vertical-align:middle;margin-inline-end:var(--ymir-space-1)}
-.legend .k0{border-color:var(--ymir-cyan-1)}.legend .k1{border-color:var(--ymir-danger);border-top-style:dashed}.legend .k2{border-color:var(--ymir-violet-1);border-top-style:dotted}
+.legend .k0{border-color:var(--ymir-cyan-1)}.legend .k1{border-color:var(--ymir-violet-1);border-top-style:dashed}.legend .k2{border-color:var(--ymir-text-2);border-top-style:dotted}
 `;
 
 /** Tells the hall how tall the page is, so the frame grows to fit (capped) and never scrolls the thread sideways. */
-const SIZER = (id: string) => `<script>(function(){var id=${JSON.stringify(id)};function h(){parent.postMessage({ymirVisual:id,height:Math.ceil(document.documentElement.scrollHeight)},'*')}
-addEventListener('load',h);new ResizeObserver(h).observe(document.documentElement);h()})()</script>`;
+const SIZER = (id: string) => `<script>(function(){var id=${JSON.stringify(id)};function h(){var d=document.documentElement,b=document.body;
+parent.postMessage({ymirVisual:id,height:Math.ceil(Math.max(d.scrollHeight,b?b.scrollHeight:0,b?b.getBoundingClientRect().height:0))},'*')}
+var ro=new ResizeObserver(h);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);
+addEventListener('load',function(){h();requestAnimationFrame(h);setTimeout(h,250)});h()})()</script>`;
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -162,7 +164,8 @@ function Frame({ title, body }: { title: string; body: string }) {
     const on = (e: MessageEvent) => {
       if (e.source !== ref.current?.contentWindow || e.data?.ymirVisual !== id) return;
       const h = Number(e.data.height);
-      if (Number.isFinite(h)) setHeight(Math.min(MAX_HEIGHT, Math.max(48, h)));
+      // a page measured before its first layout reports almost nothing: keep the last true height
+      if (Number.isFinite(h) && h >= 24) setHeight(Math.min(MAX_HEIGHT, h));
     };
     window.addEventListener('message', on);
     return () => window.removeEventListener('message', on);
