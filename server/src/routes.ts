@@ -12,7 +12,8 @@ import { computerState, ensureComputer, forgetBotFiles, readyScreen, refreshComp
 import { assignEngine, provisionEngine, removeEngine, restartEngine, syncPersona, writeHome } from './engine.js';
 import { deleteMemory, listMemories, memoryBot } from './engine-memory.js';
 import { machine, machineId } from './machine.js';
-import { catalog, connectedToolkits, deleteConnection, disconnect, googleProfile, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
+import { catalog, connectedToolkits, deleteConnection, disconnect, googleLoginReady, googleProfile, refuseGoogleLogin, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
+import { hallIdentity } from './lib/hall-login.js';
 import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
@@ -72,25 +73,52 @@ function findOrCreateUser(email: string, name?: string, preferId?: string) {
 
 api.get('/auth/me', (c) => {
   let user = userFromCookieHeader(c.req.header('cookie'));
+  const local = isDirectLocal((h) => c.req.header(h));
+  // One login: a person the hall's proxy has already proved is signed in here as that person (lib/hall-login.ts),
+  // the operator when the address is LOCAL_OPERATOR's. The hall is the authority, so its person wins over an older
+  // session of someone else in the same browser.
+  const hall = hallIdentity((h) => c.req.header(h), (c.env as any)?.incoming?.socket?.remoteAddress);
+  let hallRefused: string | null = null;
+  if (hall && (!user || user.email.toLowerCase() !== hall.email)) {
+    try {
+      const { id } = findOrCreateUser(hall.email, hall.name);
+      createSession(c, id);
+      const r = db.prepare('SELECT * FROM users WHERE id=?').get(id) as any;
+      user = { id, email: r.email, name: r.name, avatarUrl: r.avatar_url ?? null };
+    } catch (e: any) {
+      user = null;
+      hallRefused = e instanceof UserError ? e.message : 'The hall’s sign-in could not be taken here.';
+    }
+  }
   // Local mode (Ymir): the app runs on the operator's own machine, on loopback, so there is no sign-in —
   // the first request is seated as the operator and given a session.
   // Only at the machine itself (lib/local.ts): a proxy reaches the same loopback port, and its callers sign in.
-  const local = isDirectLocal((h) => c.req.header(h));
-  if (!user && env.localOperator && local) {
+  if (!user && !hall && env.localOperator && local) {
     const { id } = findOrCreateUser(env.localOperator, 'Allfather');
     createSession(c, id);
     user = { id, email: env.localOperator, name: 'Allfather', avatarUrl: null };
   }
-  return c.json({ user, devLogin: env.devLogin && local });
+  // Google through Composio is offered only where it is really set up, and never to someone the hall already named.
+  return c.json({ user, devLogin: env.devLogin && local, hall: !!hall, hallRefused, googleLogin: !hall && googleLoginReady() });
 });
 
 api.get('/auth/google/start', async (c) => {
-  const attemptId = newId('login');
-  const provisional = newId('usr');
-  const cb = `${env.serverUrl}/api/auth/google/callback?attempt=${attemptId}`;
-  const { redirectUrl, connectedAccountId } = await startGoogleLogin(provisional, cb);
-  db.prepare('INSERT INTO login_attempts(id,provisional_user_id,connected_account_id,created_at) VALUES (?,?,?,?)').run(attemptId, provisional, connectedAccountId ?? null, now());
-  return c.redirect(redirectUrl);
+  // Never a 500: a key that is missing, a placeholder, or refused by Composio sends the browser back to the sign-in
+  // page, which says in a sentence that Google sign-in through Composio is not set up.
+  if (!googleLoginReady()) return c.redirect('/?login=unavailable');
+  try {
+    const attemptId = newId('login');
+    const provisional = newId('usr');
+    const cb = `${env.serverUrl}/api/auth/google/callback?attempt=${attemptId}`;
+    const { redirectUrl, connectedAccountId } = await startGoogleLogin(provisional, cb);
+    db.prepare('INSERT INTO login_attempts(id,provisional_user_id,connected_account_id,created_at) VALUES (?,?,?,?)').run(attemptId, provisional, connectedAccountId ?? null, now());
+    return c.redirect(redirectUrl);
+  } catch (e: any) {
+    const why = String(e?.message ?? e).slice(0, 200);
+    console.error('[auth] Google sign-in through Composio could not start:', why);
+    refuseGoogleLogin(why);
+    return c.redirect('/?login=unavailable');
+  }
 });
 
 api.get('/auth/google/callback', async (c) => {

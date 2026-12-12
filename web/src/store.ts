@@ -9,6 +9,10 @@ interface Transcript { generation: number; bySeq: Record<number, Row>; loaded: b
 interface State {
   user: User | null;
   devLogin: boolean;
+  /** Google sign-in through Composio is really set up here, and the hall has not already named the person. */
+  googleLogin: boolean;
+  /** Why the hall's own sign-in was not taken, in words (one login, 2026-12-12). */
+  hallRefused: string | null;
   authChecked: boolean;
 
   bots: Bot[];
@@ -56,6 +60,8 @@ export const isWide = () => { try { return window.matchMedia(WIDE_QUERY).matches
 export const useStore = create<State>((set, get) => ({
   user: null,
   devLogin: false,
+  googleLogin: false,
+  hallRefused: null,
   authChecked: false,
   bots: [],
   live: {},
@@ -76,8 +82,8 @@ export const useStore = create<State>((set, get) => ({
 
   async checkAuth() {
     try {
-      const { user, devLogin } = await api.me();
-      set({ user, devLogin, authChecked: true });
+      const { user, devLogin, googleLogin, hallRefused } = await api.me();
+      set({ user, devLogin, googleLogin: !!googleLogin, hallRefused: hallRefused ?? null, authChecked: true });
     } catch {
       set({ user: null, authChecked: true });
     }

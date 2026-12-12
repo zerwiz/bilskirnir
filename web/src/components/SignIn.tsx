@@ -5,6 +5,9 @@ import { useStore } from '../store';
 
 export function SignIn() {
   const devLogin = useStore((s) => s.devLogin);
+  const googleLogin = useStore((s) => s.googleLogin);
+  const hallRefused = useStore((s) => s.hallRefused);
+  const unavailable = !googleLogin || new URLSearchParams(location.search).get('login') === 'unavailable';
   const checkAuth = useStore((s) => s.checkAuth);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -26,9 +29,14 @@ export function SignIn() {
         </div>
         <h1 className="signin__title">Bilskirnir</h1>
         <p className="signin__sub">The hall of many rooms. Every agent has its own room, its own screen, and its work in plain sight. Give it an errand and watch it forge.</p>
-        <a className="btn btn--primary signin__google" href="/api/auth/google/start">
-          <GoogleG /> Enter the hall with Google
-        </a>
+        {hallRefused && <p className="signin__note signin__note--refused" role="alert">The hall named you, but this hall did not let you in: {hallRefused}</p>}
+        {googleLogin && !unavailable ? (
+          <a className="btn btn--primary signin__google" href="/api/auth/google/start">
+            <GoogleG /> Enter the hall with Google
+          </a>
+        ) : (
+          <p className="signin__note" role="status">Google sign-in through Composio is not set up on this hall. Sign in through the hall’s own gate, or on this machine.</p>
+        )}
         {devLogin && (
           <form className="signin__dev" onSubmit={dev}>
             <div className="signin__divider"><span>Local sign-in · this machine only</span></div>
