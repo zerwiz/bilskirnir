@@ -104,11 +104,11 @@ export function PiEngineSettings({ bot, engine, onEngine }: { bot: Bot; engine: 
       </div>
       {note && <div className="voice-error" role="alert">{note}</div>}
       <div className="engine__meta">
-        <span className={`engine__state is-${engine.status === 'error' ? 'error' : pi?.running ? 'ready' : 'stopped'}`} title={engine.version ? `pi ${engine.version}` : undefined}>
+        <span className={`engine__state engine__state--wrap is-${engine.status === 'error' ? 'error' : pi?.running ? 'ready' : 'stopped'}`} title={engine.version ? `pi ${engine.version}` : undefined}>
           <i aria-hidden />
           {engine.status === 'error' ? 'pi · cannot start'
-            : pi?.running ? `pi · running${pi.rssMb !== null ? ` · ${pi.rssMb} MB` : ''}${pi.stopsAt ? ` · stops in ${inWords(pi.stopsAt - Date.now())} if quiet` : ' · working'}`
-            : `pi · idle, starts with the next message${pi?.lastStop ? ` (last stopped: ${pi.lastStop.reason})` : ''}`}
+            : pi?.running ? `pi · running${pi.rssMb !== null ? ` · ${pi.rssMb} MB` : ''}${pi.stopsAt ? ` · quiet stop in ${inWords(pi.stopsAt - Date.now())}` : ' · working'}`
+            : `pi · idle, starts with the next message${pi?.lastStop ? ` (stopped: ${pi.lastStop.reason})` : ''}`}
         </span>
         {pi?.running && (
           <button type="button" className="link-btn link-btn--small" onClick={stopNow} disabled={busy === 'restart'}>{busy === 'restart' ? 'Stopping…' : 'Stop pi now'}</button>

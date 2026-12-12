@@ -82,7 +82,7 @@ test('a calendar write waits for the tap; reading goes straight through', async 
 });
 
 test('each managed agent is told where to ask, in its own room', async () => {
-  const hall = await raise();
+  const hall = await raise({ BILSKIRNIR_DEFAULT_ENGINE: 'hermes' }); // a Hermes home is what is judged here
   try {
     const made = (await hall.call('POST', '/api/bots', { name: 'Asker' })).body.bot;
     await hall.call('PATCH', `/api/bots/${made.id}`, { tools: ['web'] });

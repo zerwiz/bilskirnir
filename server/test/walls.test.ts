@@ -27,7 +27,7 @@ test('an unreadable tool setting never widens an agent', () => {
 });
 
 test('a new plain agent has no terminal or file tools; the first agent keeps them; the list is a setting', async () => {
-  const hall = await raise();
+  const hall = await raise({ BILSKIRNIR_DEFAULT_ENGINE: 'hermes' }); // a Hermes home is what is judged here
   try {
     const first = (await hall.call('GET', '/api/bots')).body.bots[0];
     assert.ok(first.tools.includes('terminal') && first.tools.includes('file'));

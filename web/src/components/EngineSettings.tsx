@@ -27,6 +27,30 @@ function catProviders(v: ModelsView | null, where: 'local' | 'online') {
     .sort((a, b) => Number(b.models.some((m) => m.allowed)) - Number(a.models.some((m) => m.allowed)));
 }
 
+/**
+ * Which engine runs this agent's chat (plan 259 §15.7): one control per agent. pi is the default for a new agent;
+ * Hermes stays, and nothing of either is removed by a move.
+ */
+function EngineChoice({ bot, engine, onEngine }: { bot: Bot; engine: EngineInfo; onEngine: (e: EngineInfo) => void }) {
+  const [busy, setBusy] = useState<'pi' | 'hermes' | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const move = async (to: 'pi' | 'hermes') => {
+    if (busy || engine.engine === to) return;
+    setBusy(to); setNote(null);
+    try { onEngine((await configApi.switchEngine(bot.id, to)).engine); }
+    catch (e) { setNote(`Couldn’t move ${bot.name} to ${to === 'pi' ? 'pi' : 'Hermes'}: ${(e as Error).message}`); }
+    finally { setBusy(null); }
+  };
+  return (
+    <>
+      <RadioCards label={`Engine that runs ${bot.name}`} value={engine.engine} className="engine__runs" busy={busy} busyLabel="Moving…"
+        options={[{ value: 'pi', label: 'Run on pi', hint: 'every provider, one engine' }, { value: 'hermes', label: 'Run on Hermes', hint: 'its own gateway and messaging' }]}
+        onPick={(to) => void move(to)} />
+      {note && <div className="voice-error" role="alert">{note}</div>}
+    </>
+  );
+}
+
 export function EngineSettings({ bot }: { bot: Bot }) {
   const viewerOpen = useStore((s) => s.viewerOpen);
   const set = useStore((s) => s.set);
@@ -123,6 +147,7 @@ export function EngineSettings({ bot }: { bot: Bot }) {
   if (engine.engine === 'pi') {
     return (
       <div className="panel-card engine">
+        <EngineChoice bot={bot} engine={engine} onEngine={(e) => apply(e)} />
         <PiEngineSettings bot={bot} engine={engine} onEngine={(e) => apply(e, true)} />
       </div>
     );
@@ -163,6 +188,7 @@ export function EngineSettings({ bot }: { bot: Bot }) {
 
   return (
     <div className="panel-card engine">
+      {bot.kind !== 'room' && <EngineChoice bot={bot} engine={engine} onEngine={(e) => apply(e)} />}
       <RadioCards label="Where it thinks" value={where} options={WHERE}
         onPick={(w) => {
           setWhere(w); setNote(null);
