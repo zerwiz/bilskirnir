@@ -116,10 +116,11 @@ export const hallApi = { get: () => req<HallReport>('GET', '/hall') };
 export interface Roster {
   figures: { figure: string; name: string; descriptor: string; crafts: string[]; model: string }[];
   projects: { id: string; name: string }[];
+  models?: string[];
 }
 export const figuresApi = {
   roster: () => req<Roster>('GET', '/figures'),
-  send: (o: { botId: string; figure: string; task: string; project: string }) => req<{ ok: true }>('POST', '/figures/send', o),
+  send: (o: { botId: string; figure: string; task: string; project: string; model: string }) => req<{ ok: true }>('POST', '/figures/send', o),
 };
 
 export interface HouseDoor { id: string; name: string; state: 'up' | 'down' | 'not-set-up' | 'unknown'; gives: string; detail: string; raise: string }

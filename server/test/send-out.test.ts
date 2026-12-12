@@ -55,3 +55,26 @@ test('with no roster door the page is told why', async () => {
     assert.match(r.body.error, /figures\.sh/);
   } finally { await hall.stop(); }
 });
+
+test('a model chosen on Send out reaches the spawn road on pi, and only a catalogued model', async () => {
+  const dir = ground();
+  const spawned = path.join(dir, 'spawned');
+  stubDoor(dir, 'bin/agents/figures.sh', ROSTER);
+  stubDoor(dir, 'bin/model/catalog.sh', `echo 'catalog[2]{provider,model,context,max_out}:'; echo '  "opencode-go","deepseek-v4.1-flash","1M","384K"'; echo '  "anthropic","claude-sonnet-5-5","1M","128K"'`);
+  stubDoor(dir, 'bin/agents/eindri-start.sh', `printf '%s\\n' "$@" >> '${spawned}'\necho 'eindri-start[1]{role,seat}:'; echo '  "sindri","w1:p9"'`);
+  const hall = await raise({}, dir);
+  try {
+    const roster = (await hall.call('GET', '/api/figures')).body;
+    assert.deepEqual(roster.models, ['opencode-go/deepseek-v4.1-flash', 'anthropic/claude-sonnet-5-5']);
+    const bot = (await hall.call('GET', '/api/bots')).body.bots[0];
+    const order = { botId: bot.id, figure: 'sindri', task: 'audit the house', project: 'one', model: 'opencode-go/deepseek-v4.1-flash' };
+    assert.equal((await hall.call('POST', '/api/figures/send', { ...order, model: 'nowhere/none' })).status, 400);
+    assert.equal((await hall.call('POST', '/api/figures/send', order)).status, 200);
+    const card = (await cards(hall, bot.id))[0].body;
+    assert.match(card.title, /send Sindri out on one with opencode-go\/deepseek-v4\.1-flash/);
+    await hall.call('POST', `/api/approvals/${card.approvalId}`, { decision: 'allow' });
+    await until(async () => fs.existsSync(spawned) && fs.readFileSync(spawned, 'utf8').includes('pi'));
+    assert.deepEqual(fs.readFileSync(spawned, 'utf8').trim().split('\n'),
+      [order.task, '--role', 'sindri', '--project', 'one', '--model', 'opencode-go/deepseek-v4.1-flash', '--kind', 'pi']);
+  } finally { await hall.stop(); }
+});

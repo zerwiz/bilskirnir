@@ -12,6 +12,7 @@ export function SendOut() {
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [figure, setFigure] = useState('');
   const [project, setProject] = useState('');
+  const [model, setModel] = useState('');
   const [task, setTask] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +24,7 @@ export function SendOut() {
     if (!room || !figure || !task.trim() || busy) return;
     setBusy(true); setError(null);
     try {
-      await figuresApi.send({ botId: room.id, figure, task: task.trim(), project });
+      await figuresApi.send({ botId: room.id, figure, task: task.trim(), project, model });
       setTask('');
       useStore.getState().selectBot(room.id);
       useConfigUI.getState().setView('chat');
@@ -48,6 +49,13 @@ export function SendOut() {
               <select id="so-project" className="text-input" value={project} onChange={(e) => setProject(e.target.value)}>
                 <option value="">The house’s own repository</option>
                 {roster.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Model" htmlFor="so-model" hint={model ? 'Runs on pi with the model chosen here.' : undefined}>
+              <select id="so-model" className="text-input" value={model} onChange={(e) => setModel(e.target.value)}>
+                <option value="">{chosen?.model ? `The figure’s own (${chosen.model})` : 'The figure’s own'}</option>
+                {Object.entries((roster.models ?? []).reduce<Record<string, string[]>>((g, m) => { const p = m.split('/')[0]; (g[p] ??= []).push(m); return g; }, {}))
+                  .map(([provider, ms]) => <optgroup key={provider} label={provider}>{ms.map((m) => <option key={m} value={m}>{m.slice(provider.length + 1)}</option>)}</optgroup>)}
               </select>
             </Field>
             <Field label="Task" htmlFor="so-task">
