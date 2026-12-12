@@ -26,7 +26,22 @@ export const humanizeToolkit = (slug: string) => KNOWN[slug.toLowerCase()] ?? sl
 
 const APPROVAL_OUTCOME: Record<string, string> = { allowed: 'Allowed once', always: 'Always allowed', denied: 'Not allowed', expired: 'Expired' };
 
-export function ApprovalCard({ body }: { body: Card<'approval'> }) {
+/** On the desktop handover card, once allowed: the same "Take back my desktop" the Preview tab has. */
+function TakeBackDesktop({ botId }: { botId: string }) {
+  const { busy, error, run } = useBusy();
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <div className="card__actions card__actions--take-back">
+      {said ? <div className="card__outcome" role="status">{said}</div> : (
+        <button type="button" className="btn btn--secondary card__take-back" disabled={!!busy}
+          onClick={() => run('take', async () => setSaid((await api.handsTakeBackDesktop(botId)).said))}>Take back my desktop</button>
+      )}
+      {error && <div className="card__error">{error}</div>}
+    </div>
+  );
+}
+
+export function ApprovalCard({ body, botId }: { body: Card<'approval'>; botId?: string }) {
   const { busy, error, run } = useBusy();
   const pending = body.status === 'pending';
   const decide = (d: 'allow' | 'always' | 'deny') => run(d, () => api.approve(body.approvalId, d));
@@ -56,6 +71,7 @@ export function ApprovalCard({ body }: { body: Card<'approval'> }) {
           {APPROVAL_OUTCOME[body.status] ?? body.status}
         </div>
       )}
+      {!pending && body.status === 'allowed' && body.tool === 'desktop_handover' && botId && <TakeBackDesktop botId={botId} />}
     </div>
   );
 }
@@ -265,7 +281,7 @@ export function CardRow({ row }: { row: Row }) {
   const b = row.body;
   if (b.type !== 'card') return null;
   switch (b.card) {
-    case 'approval': return <ApprovalCard body={b} />;
+    case 'approval': return <ApprovalCard body={b} botId={row.botId} />;
     case 'question': return <QuestionCard row={row} body={b} />;
     case 'connect': return <ConnectCard row={row} body={b} />;
     case 'draft': return b.house ? <HouseDraftCard row={row} body={b} /> : <DraftCard body={b} />;

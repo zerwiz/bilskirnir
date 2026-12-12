@@ -14,6 +14,7 @@ export function PreviewTab({ bot }: { bot: Bot }) {
   const version = useStore((s) => s.handsVersion[bot.id] ?? 0);
   const [p, setP] = useState<HandsPreview | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     api.handsPreview(bot.id).then((x) => { if (live) { setP(x); setFailed(null); } }).catch((e) => {
@@ -25,15 +26,29 @@ export function PreviewTab({ bot }: { bot: Bot }) {
 
   if (failed) return <div className="preview-tab__state is-down" role="alert">{failed}</div>;
   if (!p) return <div className="preview-tab__state" aria-busy="true">Opening…</div>;
+  const held = !!p.desktop?.held;
+  const takeBack = async () => {
+    try { const r = await api.handsTakeBackDesktop(bot.id); setSaid(r.said); setP({ ...p, desktop: { ...p.desktop, held: false } }); }
+    catch (e) { setSaid(`The desktop could not be taken back: ${(e as Error).message}. Try again, or close the agent's turn with Stop.`); }
+  };
   const ungrant = async (site: string) => { await api.handsUngrant(bot.id, site); setP({ ...p, signedInOn: p.signedInOn.filter((s) => s !== site) }); };
   return (
     <section className="preview-tab" aria-label={p.kind === 'desktop' ? 'What the desktop hand sees' : 'What the browser sees'}>
+      {held && (
+        <div className="preview-tab__hold">
+          <button type="button" className="btn preview-tab__take-back" onClick={() => void takeBack()}>Take back my desktop</button>
+        </div>
+      )}
+      {said && <div className="preview-tab__said" role="status">{said}</div>}
+      {p.state === 'none' && p.desktop?.refused && (
+        <div className="preview-tab__state is-not-set" role="status">Desktop control is not set up on this machine: screenctl doctor refuses on this session: {p.desktop.refused}.</div>
+      )}
       {p.state === 'none' ? (
         <div className="preview-tab__state">Nothing to show yet. When {bot.name} opens a page in the browser, or drives your desktop after you hand it over, what it sees is drawn here after every step.</div>
       ) : (
         <>
           <div className="preview-tab__bar">
-            <span className={`preview-tab__lock${p.signedIn || p.kind === 'desktop' ? ' is-signed-in' : ''}`}>{p.kind === 'desktop' ? 'Your desktop' : p.signedIn ? 'Signed in' : 'Clean browser'}</span>
+            <span className={`preview-tab__lock${p.signedIn || (p.kind === 'desktop' && held) ? ' is-signed-in' : ''}`}>{p.kind === 'desktop' ? (held ? 'Driving your desktop' : 'Your desktop') : p.signedIn ? 'Signed in' : 'Clean browser'}</span>
             <span className="preview-tab__url" title={p.url}>{p.state === 'closed' ? 'Closed' : p.url}</span>
           </div>
           {p.title && <div className="preview-tab__title">{p.title}</div>}

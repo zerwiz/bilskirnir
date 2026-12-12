@@ -42,6 +42,19 @@ export async function canDrive(): Promise<{ ok: boolean; said: string }> {
   return doctor;
 }
 export const forgetDoctor = () => { doctor = null; };
+/** What the last doctor said, without running it again (the Preview tab must not capture the screen to ask). */
+export const lastDoctor = () => {
+  if (!doctor || doctor.ok) return null;
+  // the reason in a word or two for a person; the agent was given the doctor's full text
+  const short = /WAYLAND/i.test(doctor.said) ? 'Wayland'
+    : (doctor.said.match(/([a-z0-9_-]+):\s*MISSING/i)?.[1] ? `${doctor.said.match(/([a-z0-9_-]+):\s*MISSING/i)![1]} is missing` : doctor.said.slice(0, 120));
+  return { refused: short };
+};
+
+/** Whether this agent holds his keyboard and mouse in its current conversation. */
+export const desktopHeld = (botId: string) => grants.has(botId, 'desktop', `conversation-${generationOf(botId)}`);
+/** He takes his desktop back: the grant for this conversation ends, and the next action asks him again. */
+export const takeBackDesktop = (botId: string) => grants.take(botId, 'desktop', `conversation-${generationOf(botId)}`);
 
 export function checkDesktop(a: any): { error?: string; action?: DesktopAction } {
   const action = String(a.action ?? '') as DesktopAction;

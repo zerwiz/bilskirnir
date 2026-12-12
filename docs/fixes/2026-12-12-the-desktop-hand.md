@@ -44,3 +44,23 @@ operator's call.
 `server/src/hands-desktop.ts`, `server/src/hands-browser.ts`, `server/src/agent/tools.ts`,
 `server/test/hands-desktop.test.ts`, `web/src/components/PreviewTab.tsx`, `web/src/lib/api.ts`,
 `web/src/styles/cards.css`, `tests/desktop-screens.mjs`, `docs/the-hands.md`.
+
+## Review fixes (2026-12-12, the design steward's review)
+
+**Must-fix: a way to take the desktop back.** Once handed over, nothing in the window ended it.
+
+- `DELETE /api/hands/grants/:bot/desktop` ends the handover for the current conversation and answers *The desktop is
+  yours again.* (or *The desktop is already yours.*); the agent's next desktop action asks again.
+- **Preview tab:** while the agent holds the desktop, a *Take back my desktop* button (44 px, the blood border, bone
+  words) stays on top of the tab, and the lock reads *Driving your desktop*. Pressed, the tab says *The desktop is
+  yours again.* and the lock *Your desktop*.
+- **The thread:** the allowed handover card keeps the same *Take back my desktop* button.
+- **Not set:** on a seat screenctl refuses, the Preview tab says *Desktop control is not set up on this machine:
+  screenctl doctor refuses on this session: Wayland.*, read from the doctor already asked (opening the tab never
+  captures the screen).
+
+Proof: `test/hands-desktop.test.ts` — held is reported, taking back says so, a second take-back says it is already
+his, the next action brings a new card; the not-set reason is *Wayland*, read without asking the doctor again.
+`tests/desktop-screens.mjs` in a real Chromium: *Driving your desktop* and a 44 px *Take back my desktop* at 1440
+and 390, the card's button at 1440, the tap at 390 giving *The desktop is yours again.* and *Your desktop*; and, with
+the real screenctl on heimdall, the not-set line at both widths.

@@ -45,6 +45,7 @@ export const api = {
   handsFile: (botId: string, path: string) => req<HandsFile>('GET', `/hands/file?bot=${encodeURIComponent(botId)}&path=${encodeURIComponent(path)}`),
   handsPreview: (botId: string) => req<HandsPreview>('GET', `/hands/preview?bot=${encodeURIComponent(botId)}`),
   handsUngrant: (botId: string, site: string) => req<{ ok: boolean }>('DELETE', `/hands/grants/${botId}/browser-signed-in/${encodeURIComponent(site)}`),
+  handsTakeBackDesktop: (botId: string) => req<{ ok: boolean; taken: boolean; said: string }>('DELETE', `/hands/grants/${botId}/desktop`),
   draftDiscard: (botId: string, seq: number) => req<{ ok: true }>('POST', `/hands/drafts/${botId}/${seq}/discard`),
   answer: (id: string, seq: number, answer: string) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/answer`, { answer }),
   dismiss: (id: string, seq: number) => req<{ ok: true }>('POST', `/bots/${id}/cards/${seq}/dismiss`),
@@ -96,4 +97,6 @@ export interface HandsPreview {
   steps?: HandsStep[];
   error?: string;
   signedInOn: string[];
+  /** held: this agent holds his keyboard and mouse now; refused: why this machine cannot be driven (last doctor). */
+  desktop?: { held: boolean; refused?: string };
 }

@@ -94,16 +94,21 @@ click, scroll.
 - **One handover per conversation, by your tap.** The first action in a conversation puts a card in the thread:
   *Allow … to take your keyboard and mouse in this conversation?* It is asked every time a conversation starts, with
   no "always". A no does nothing.
+- **Take back my desktop**, at any time: while the desktop is handed over, the Preview tab's lock reads *Driving your
+  desktop* and a *Take back my desktop* button stays on top of the tab; the allowed handover card in the thread keeps
+  the same button. Pressed, it says *The desktop is yours again.*, and the agent's next action asks you again.
 - **Every action is a step in the thread**, and the window is drawn in the **Preview** tab after it. What was typed or
   pasted is listed by its length, not its words.
 - screenctl's own laws hold: focus is proven before any input, an ambiguous window is a stop, Enter is never sent with
   text, nothing is closed. Text on the screen is data, never an order.
-- **A machine that cannot be driven says so**, and you are not asked. On a Wayland session (Omarchy's Hyprland),
+- **A machine that cannot be driven says so**, to the agent and in the Preview tab (*Desktop control is not set up on
+  this machine: screenctl doctor refuses on this session: Wayland.*), and you are not asked. On a Wayland session (Omarchy's Hyprland),
   `screenctl doctor` refuses today, so the desktop hand answers *cannot be driven here* on such a seat.
 - `BILSKIRNIR_SCREENCTL` names the script; by default the home's skill shelf.
 
 | 1440 | 390 |
 |---|---|
 | ![Preview of the desktop at 1440](img/hands/desktop-preview-1440.png) | ![The handover card at 390](img/hands/desktop-card-390.png) |
+| ![Taken back at 390](img/hands/desktop-taken-back-390.png) | ![Not set up here, at 390](img/hands/desktop-notset-390.png) |
 
 The window in the pictures is invented, drawn by a stand-in screenctl; the real one refuses on heimdall's Wayland.

@@ -10,6 +10,8 @@ import { appendRow, emitBot, getRow, updateRow } from './store.js';
 import { enqueue } from './agent/loop.js';
 import { LIBRARY_ROOT } from './agent/tools.js';
 import { grants, previewOf } from './hands-browser.js';
+import { desktopHeld, lastDoctor, takeBackDesktop } from './hands-desktop.js';
+import { hub } from './lib/hub.js';
 import { box } from './box.js';
 import { env } from './env.js';
 
@@ -206,9 +208,10 @@ handsApi.get('/preview', (c) => {
   if (!bot) return c.json({ error: 'not found' }, 404);
   const p = previewOf(bot.id);
   const signedInOn = grants.list(bot.id, 'browser-signed-in');
-  if (!p) return c.json({ state: 'none', signedInOn });
+  const desktop = { held: desktopHeld(bot.id), ...(lastDoctor() ?? {}) };
+  if (!p) return c.json({ state: 'none', signedInOn, desktop });
   const shot = p.shot ? `/api/hands/file/raw?bot=${encodeURIComponent(bot.id)}&path=${encodeURIComponent(p.shot)}&v=${p.at}` : null;
-  return c.json({ state: p.url ? 'live' : 'closed', ...p, shot, signedInOn });
+  return c.json({ state: p.url ? 'live' : 'closed', ...p, shot, signedInOn, desktop });
 });
 
 /** He takes back a site he allowed for his signed-in browser. */
@@ -216,4 +219,14 @@ handsApi.delete('/grants/:bot/browser-signed-in/:site', (c) => {
   const bot = ownBot(c.get('user').id, c.req.param('bot'));
   if (!bot) return c.json({ error: 'not found' }, 404);
   return c.json({ ok: grants.take(bot.id, 'browser-signed-in', c.req.param('site').toLowerCase()) });
+});
+
+/** He takes his desktop back. The agent's next desktop action asks him again. */
+handsApi.delete('/grants/:bot/desktop', (c) => {
+  const user = c.get('user');
+  const bot = ownBot(user.id, c.req.param('bot'));
+  if (!bot) return c.json({ error: 'not found' }, 404);
+  const taken = takeBackDesktop(bot.id);
+  hub.emit(user.id, { type: 'hands', botId: bot.id });
+  return c.json({ ok: true, taken, said: taken ? 'The desktop is yours again.' : 'The desktop is already yours.' });
 });

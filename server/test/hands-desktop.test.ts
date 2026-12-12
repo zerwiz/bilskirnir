@@ -51,6 +51,10 @@ test('a machine that cannot be driven says so, and nobody is asked', async () =>
     assert.match(await tool(hall, { action: 'list' }), /cannot be driven: .*WAYLAND.*he was not asked/s);
     assert.equal(await cards(hall, bot.id), 0);
     assert.deepEqual(sc.calls().map((c) => c[0]), ['doctor']);
+    // the Preview tab names why, from the doctor already asked (it does not ask again)
+    const p = (await hall.call('GET', `/api/hands/preview?bot=${bot.id}`)).body;
+    assert.equal(p.desktop.refused, 'Wayland'); assert.equal(p.desktop.held, false);
+    assert.deepEqual(sc.calls().map((c) => c[0]), ['doctor']);
   } finally { await hall.stop(); }
 });
 
@@ -84,6 +88,17 @@ test('one handover per conversation, by his tap; every action a step; the window
     assert.deepEqual(p.steps.map((s: any) => [s.action, s.ok]), [['focus', true], ['paste', true], ['key', false]]);
     assert.equal(p.steps[1].target, 'Notes - Editor: 8 characters', 'the words pasted are not kept in the steps');
     assert.equal((await hall.call('GET', p.shot)).text, 'PNG');
+
+    // he takes the desktop back: said in words; the next action asks again
+    assert.equal((await hall.call('GET', `/api/hands/preview?bot=${bot.id}`)).body.desktop.held, true);
+    const back = (await hall.call('DELETE', `/api/hands/grants/${bot.id}/desktop`)).body;
+    assert.equal(back.said, 'The desktop is yours again.');
+    assert.equal((await hall.call('GET', `/api/hands/preview?bot=${bot.id}`)).body.desktop.held, false);
+    assert.equal((await hall.call('DELETE', `/api/hands/grants/${bot.id}/desktop`)).body.said, 'The desktop is already yours.');
+    const asked = tool(hall, { action: 'list' });
+    await answer(hall, bot.id, 'allow');
+    assert.match(await asked, /Notes - Editor/);
+    assert.equal(await cards(hall, bot.id), 3, 'taking it back means the next action asks again');
 
     // a fresh conversation asks again
     await hall.call('POST', `/api/bots/${bot.id}/fresh`);
