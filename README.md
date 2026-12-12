@@ -182,7 +182,7 @@ Voice runs on the house's own parts by default (`BILSKIRNIR_VOICE=house`). Nothi
 |---|---|
 | `BILSKIRNIR_VOICE` | `house` (`xai` brings back xAI's cloud voice, which needs `XAI_API_KEY`) |
 | `BILSKIRNIR_EAR` | `$YMIR_RUNTIME_DIR/bin/voice/ear.sh` (the pin's ear) |
-| `BILSKIRNIR_WHISPER_CLI`, `BILSKIRNIR_WHISPER_MODEL` | `~/whisper.cpp.src/build/bin/whisper-cli`, `~/whisper.cpp/models/ggml-small.en.bin` — the engine and model the ear is told to use |
+| `BILSKIRNIR_WHISPER_CLI`, `BILSKIRNIR_WHISPER_MODEL` | the ear's own defaults (a whisper.cpp `whisper-cli` and the `ggml-small.en` model, each named by path in the seat's settings) — the engine and model the ear is told to use |
 | `BILSKIRNIR_WHISPER_GPU` | `on` (`off` keeps whisper on the CPU) |
 | `BILSKIRNIR_KOKORO_URL`, `BILSKIRNIR_KOKORO_UNIT` | `http://127.0.0.1:8765`, `kokoro-serve.service` (empty = never start it) |
 | `BILSKIRNIR_VOICE_DEFAULT` | `af_nicole` — the voice a bot uses when its saved voice is not a Kokoro voice |
