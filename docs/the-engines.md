@@ -45,3 +45,13 @@ A provider is added to pi (`pi auth`, its provider settings), and so to the cata
 
 Hermes stays a lane: an agent on Hermes keeps its gateway, its messaging and its memory. The first agent is the
 machine's own Hermes gateway, which the hall never restarts or rewrites.
+
+## What it looks like
+
+A pi agent on two providers in one conversation (`opencode-go`, then a local rail), a tool call as a step, the
+conversation's model in the composer, and the Engine panel with the engine control, the catalogue and pi's state.
+
+| 1440 | 390 |
+|---|---|
+| ![The chat on pi at 1440](img/engines/chat-1440.png) | ![The chat on pi at 390](img/engines/chat-390.png) |
+| ![The Engine panel at 1440](img/engines/engine-1440.png) | ![The Engine panel at 390](img/engines/engine-390.png) |

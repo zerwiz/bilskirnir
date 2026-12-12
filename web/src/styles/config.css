@@ -276,4 +276,10 @@
 .composer__model { display: inline-flex; min-width: 0; max-width: 180px; }
 .composer__model .picklist { max-width: 100%; }
 .composer__model .picklist__button { font-size: var(--text-xs); color: var(--color-text-tertiary); }
-@media (max-width: 520px) { .composer__model { max-width: 110px; } }
+/* on a phone the controls take a row of their own under the words, so the text box keeps the width */
+@media (max-width: 520px) {
+  .composer:has(.composer__model) { flex-wrap: wrap; }
+  .composer:has(.composer__model) .composer__left { flex-basis: 100%; }
+  .composer:has(.composer__model) .composer__right { width: 100%; padding-top: 0; }
+  .composer__model { max-width: 60%; margin-right: auto; }
+}
