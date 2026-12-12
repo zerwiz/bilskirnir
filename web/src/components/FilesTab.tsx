@@ -18,7 +18,11 @@ export function FilesTab({ bot }: { bot: Bot }) {
     if (!path) { setFile(null); return; }
     let live = true;
     setFile(null); setFailed(null);
-    api.handsFile(bot.id, path).then((f) => live && setFile(f)).catch((e) => live && setFailed((e as Error).message || 'The hall did not answer.'));
+    api.handsFile(bot.id, path).then((f) => live && setFile(f)).catch((e) => {
+      // say which read failed and why, in the API's own words when it gave any
+      const why = (e as Error).message && !/^Failed to fetch$/i.test((e as Error).message) ? (e as Error).message : 'the hall did not answer at /api/hands/file';
+      if (live) setFailed(`The file could not be read: ${why}. Open it again from the reply.`);
+    });
     return () => { live = false; };
   }, [bot.id, path]);
 

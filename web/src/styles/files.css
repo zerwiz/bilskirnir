@@ -3,10 +3,10 @@
 .details__tabs .segmented button { min-height: 44px; }
 .files-tab { display: flex; flex-direction: column; gap: var(--ymir-space-2); padding: var(--ymir-space-2) var(--ymir-space-3) var(--ymir-space-5); min-width: 0; }
 .files-tab__head { min-width: 0; }
-.files-tab__name { font-family: var(--ymir-font-head); font-size: 18px; font-weight: 600; color: var(--ymir-text-0); overflow-wrap: anywhere; }
-.files-tab__meta { font-family: var(--ymir-font-mono); font-size: 12px; color: var(--ymir-text-2); overflow-wrap: anywhere; }
+.files-tab__name { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); color: var(--ymir-text-0); overflow-wrap: anywhere; }
+.files-tab__meta { font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); overflow-wrap: anywhere; }
 .files-tab__state { margin: var(--ymir-space-2) var(--ymir-space-3); padding: var(--ymir-space-3); border: 1px dashed var(--ymir-steel-2);
-  border-radius: var(--ymir-radius); font-size: 13px; color: var(--ymir-text-1); }
+  border-radius: var(--ymir-radius); font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); }
 .files-tab__state.is-down, .files-tab__state.is-refused { border-style: solid; border-color: var(--ymir-steel-2); color: var(--ymir-text-0); }
 .files-tab__state.is-down { border-color: var(--ymir-danger); }
 .files-tab__state a { color: var(--ymir-chisel); }
