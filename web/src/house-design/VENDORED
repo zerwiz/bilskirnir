@@ -3,7 +3,7 @@
 # Ymir (github.com/zerwiz/ymir) owns these files; they are copied from midgard/design-system unchanged, so every
 # screen here wears the same stone, bone, bronze and blood as every hall of the house (docs/design.md in Ymir).
 # Never edit a copy: change it in Ymir, then update with
-#   ./cloth-sync.sh --update <ymir commit>        (YMIR_SRC=<a Ymir checkout> when it is not at ~/ymir)
+#   ./cloth-sync.sh --update <ymir commit>        (YMIR_SRC names the Ymir checkout to copy from)
 # ./cloth-sync.sh --check fails when a copy was edited here or differs from Ymir at ymir_ref; --behind when Ymir's
 # main has moved past it.
 #
