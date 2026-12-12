@@ -1,0 +1,29 @@
+/* preview.css — the right sidebar's Preview tab (plan 259 track D, item 1). Tokens only. */
+.preview-tab { display: flex; flex-direction: column; gap: var(--ymir-space-2); padding: var(--ymir-space-2) var(--ymir-space-3) var(--ymir-space-5); min-width: 0; }
+.preview-tab__bar { display: flex; align-items: center; gap: var(--ymir-space-2); min-height: 44px; padding: 0 var(--ymir-space-3);
+  border: var(--ymir-border); border-radius: var(--ymir-radius); background: var(--ymir-bg-sunk); min-width: 0; }
+.preview-tab__lock { flex-shrink: 0; font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); }
+.preview-tab__lock.is-signed-in { color: var(--ymir-chisel); }
+.preview-tab__url { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-0); }
+.preview-tab__title { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); color: var(--ymir-text-0); overflow-wrap: anywhere; }
+.preview-tab__shot { display: block; width: 100%; height: auto; border: var(--ymir-border); border-radius: var(--ymir-radius); background: var(--ymir-bg-1); }
+.preview-tab__meta { font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); }
+.preview-tab__state { margin: var(--ymir-space-2) 0; padding: var(--ymir-space-3); border: 1px dashed var(--ymir-steel-2); border-radius: var(--ymir-radius); font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); }
+.preview-tab__state.is-refused { border-style: solid; color: var(--ymir-text-0); }
+.preview-tab__state.is-down { border-style: solid; border-color: var(--ymir-danger); color: var(--ymir-text-0); }
+.preview-tab__steps { list-style: none; margin: var(--ymir-space-2) 0 0; padding: 0; display: grid; gap: var(--ymir-space-1); }
+.preview-tab__steps li { display: flex; gap: var(--ymir-space-2); font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); overflow-wrap: anywhere; }
+.preview-tab__steps li.is-failed .preview-tab__what { color: var(--ymir-text-0); text-decoration: underline wavy var(--ymir-danger); text-underline-offset: 3px; }
+.preview-tab__n { flex-shrink: 0; width: 3ch; text-align: end; font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); }
+.preview-tab__grants { margin-top: var(--ymir-space-3); padding-top: var(--ymir-space-3); border-top: var(--ymir-border); display: grid; gap: var(--ymir-space-2); }
+.preview-tab__grants-head { font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); }
+.preview-tab__grant { display: flex; align-items: center; justify-content: space-between; gap: var(--ymir-space-2); font: var(--ymir-s-mono-m) var(--ymir-font-body); color: var(--ymir-text-0); }
+.preview-tab__grant .btn { min-height: 44px; }
+.preview-tab__hold { position: sticky; top: 0; z-index: 1; padding: var(--ymir-space-1) 0; background: var(--ymir-bg-1); }
+.preview-tab__take-back { width: 100%; min-height: 44px; border: 1px solid var(--ymir-danger); border-radius: var(--ymir-radius);
+  background: var(--ymir-danger-dim); color: var(--ymir-text-0); font: 600 var(--ymir-s-mono-m) var(--ymir-font-body); }
+.preview-tab__take-back:hover { background: var(--ymir-bg-3); }
+.preview-tab__take-back:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
+.preview-tab__said { padding: var(--ymir-space-2) var(--ymir-space-3); border: var(--ymir-border); border-radius: var(--ymir-radius);
+  font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-0); }
+.preview-tab__state.is-not-set { border-style: solid; color: var(--ymir-text-0); }

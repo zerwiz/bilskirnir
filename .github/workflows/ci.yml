@@ -11,6 +11,7 @@ jobs:
       - run: ./install.sh
       - run: ./install.sh --check
       - run: npm test --workspaces --if-present
+      - run: bash tests/visual-style.sh
       - run: bash tests/data-home.sh && bash tests/update-keeps.sh
       - run: bash tests/cloth-sync.sh
       - run: bash tests/style-guard.sh

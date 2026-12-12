@@ -37,6 +37,25 @@ export function injectFixtures() {
     row('notice', { type: 'notice', text: "You're at 80% of your weekly usage limit.", tone: 'warn' }, 50_000),
     row('message', { type: 'message', role: 'assistant', text: "The DM didn't go out. Here's the text to paste into a DM to **@alex**:\n\n```\nHey Alex, quick question. Any plans to support more than 3 seats?\n```\n\n> Tip: X only allows message requests from the app.\n\nInline `code` works too." }, 49_000),
 
+    // Inline visuals (plan 259 track D): a chart with two series, a line, a small HTML view, a Markdown view, a broken chart.
+    row('message', { type: 'message', role: 'assistant', text: 'Here are the week\'s runs by room:\n\n```chart\n' + JSON.stringify({ type: 'bar', title: 'Runs this week', unit: 'runs', labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], series: [{ name: 'News room', values: [4, 5, 3, 6, 5] }, { name: 'Review room', values: [2, 3, 1, 4, 2] }] }) + '\n```\n\nThe review room is quieter on Wednesdays.' }, 48_000),
+    row('message', { type: 'message', role: 'assistant', text: '```chart\n' + JSON.stringify({ type: 'line', title: 'Free memory on the seat', unit: 'GiB', labels: ['00', '04', '08', '12', '16', '20'], series: [{ name: 'free', values: [71, 69, 52, 40, 44, 60] }] }) + '\n```' }, 47_500),
+    row('message', { type: 'message', role: 'assistant', text: 'A small view of the queue:\n\n```html\n<h2>The queue</h2><table><tr><th>Room</th><th>Waiting</th></tr><tr><td>News</td><td>2</td></tr><tr><td>Review</td><td>1</td></tr></table><p id="n">Counting…</p><script>document.getElementById("n").textContent = "3 waiting in all";</script>\n```' }, 47_000),
+    row('message', { type: 'message', role: 'assistant', text: '```view\n## What changed\n\n- The news room runs at **07:00** now.\n- Two threads were archived.\n\n| Room | State |\n|---|---|\n| News | live |\n| Review | paused |\n```' }, 46_500),
+    row('message', { type: 'message', role: 'assistant', text: '```chart\n{"labels": ["a"], "series": [}\n```' }, 46_000),
+
+    // The house's draft block (plan 259 track D): open, handed to the letters gate, and refused by it.
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'alex@example.com', subject: 'Three seats for January', text: 'Hi Alex,\n\nCould we move to three seats from January? The team grows by one.\n\nThanks,\nSam', approvalId: 'fx_drf1', status: 'pending' }, 45_500),
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'post', to: 'the team channel', text: 'The news room runs at 07:00 from Monday.', approvalId: 'fx_drf2', status: 'edited' }, 45_000),
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'kim@example.com', subject: 'Thank you', text: 'Thank you for the help today.', approvalId: 'fx_drf3', status: 'handed', gate: 'handed 20261212-0715-thank-you — shown to the operator for a yes or no' }, 44_500),
+    row('card', { type: 'card', card: 'draft', house: true, channel: 'email', to: 'lee@example.com', subject: 'Notes', text: 'The notes from Tuesday.', approvalId: 'fx_drf4', status: 'pending', gate: 'Not handed: nothing to do — the business desk is not set up on this machine' }, 44_000),
+
+    // Paths in a reply (plan 259 track D, item 6): ?fixtures=idle&root=<the hall's data folder> names real files there.
+    ...(new URLSearchParams(location.search).get('root') ? (() => {
+      const root = new URLSearchParams(location.search).get('root')!;
+      return [row('message', { type: 'message', role: 'assistant', text: `Here is the page as it stood:\n\n![The orchard page](${root}/hands/${botId}/page.png)\n\nThe plan it follows is [the start page](${root}/ymirhome/hodd/docs/start.md), and my notes are in [steps.txt](${root}/hands/${botId}/steps.txt). This one is not mine to show: [the password file](/etc/passwd).` }, 43_500)];
+    })() : []),
+
     // A finished turn: seven steps between the request and the answer, 2m 10s apart.
     at('message', { type: 'message', role: 'user', text: 'Did Alex ever reply about the seat cap? Check my inbox and the shared pricing sheet.' }, 400_000),
     step('GMAIL_FETCH_EMAILS', 'Searching Gmail', 'done', 392_000, { args: { query: 'from:alex seat cap', max_results: 10 }, summary: '3 threads' }),

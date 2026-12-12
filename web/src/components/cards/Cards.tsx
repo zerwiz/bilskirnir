@@ -26,7 +26,22 @@ export const humanizeToolkit = (slug: string) => KNOWN[slug.toLowerCase()] ?? sl
 
 const APPROVAL_OUTCOME: Record<string, string> = { allowed: 'Allowed once', always: 'Always allowed', denied: 'Not allowed', expired: 'Expired' };
 
-export function ApprovalCard({ body }: { body: Card<'approval'> }) {
+/** On the desktop handover card, once allowed: the same "Take back my desktop" the Preview tab has. */
+function TakeBackDesktop({ botId }: { botId: string }) {
+  const { busy, error, run } = useBusy();
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <div className="card__actions card__actions--take-back">
+      {said ? <div className="card__outcome" role="status">{said}</div> : (
+        <button type="button" className="btn btn--secondary card__take-back" disabled={!!busy}
+          onClick={() => run('take', async () => setSaid((await api.handsTakeBackDesktop(botId)).said))}>Take back my desktop</button>
+      )}
+      {error && <div className="card__error">{error}</div>}
+    </div>
+  );
+}
+
+export function ApprovalCard({ body, botId }: { body: Card<'approval'>; botId?: string }) {
   const { busy, error, run } = useBusy();
   const pending = body.status === 'pending';
   const decide = (d: 'allow' | 'always' | 'deny') => run(d, () => api.approve(body.approvalId, d));
@@ -56,6 +71,7 @@ export function ApprovalCard({ body }: { body: Card<'approval'> }) {
           {APPROVAL_OUTCOME[body.status] ?? body.status}
         </div>
       )}
+      {!pending && body.status === 'allowed' && body.tool === 'desktop_handover' && botId && <TakeBackDesktop botId={botId} />}
     </div>
   );
 }
@@ -151,6 +167,72 @@ export function ConnectCard({ row, body }: { row: Row; body: Card<'connect'> }) 
 
 const CHANNEL_LABEL: Record<string, string> = { email: 'Email', slack: 'Slack', message: 'Chat' };
 
+const DRAFT_LABEL: Record<string, string> = { email: 'Email', post: 'Post', message: 'Message', slack: 'Slack' };
+
+/**
+ * The house's draft block (plan 259 track D, item 4): the agent's draft, editable in place. "Send my edits" gives his
+ * words back to the agent as his own; an email is handed to the letters gate, which shows him the exact letter and
+ * sends it only on his yes. Nothing here sends.
+ */
+export function HouseDraftCard({ row, body }: { row: Row; body: Card<'draft'> }) {
+  const { busy, error, run } = useBusy();
+  const botName = useStore((s) => s.bots.find((b) => b.id === row.botId)?.name) ?? 'the agent';
+  const open = body.status === 'pending' || body.status === 'edited';
+  const [to, setTo] = useState(body.to);
+  const [subject, setSubject] = useState(body.subject ?? '');
+  const [text, setText] = useState(body.text);
+  useEffect(() => { setTo(body.to); setSubject(body.subject ?? ''); setText(body.text); }, [body.to, body.subject, body.text]);
+  const changed = text !== body.text || to !== body.to || subject !== (body.subject ?? '');
+  const email = body.channel === 'email';
+  const draft = { text, to, subject: email ? subject : body.subject };
+  const id = `draft-${row.botId}-${row.seq}`;
+  return (
+    <section className={`card draft-block${open ? '' : ' is-resolved'}`} aria-labelledby={`${id}-head`}>
+      <div className="draft-block__head">
+        <span id={`${id}-head`} className="draft-block__kind">{DRAFT_LABEL[body.channel] ?? 'Draft'} · draft</span>
+        <span className="draft-block__note">Nothing is sent from here</span>
+      </div>
+      <div className="draft-block__fields">
+        <label className="draft-block__field">
+          <span>{email ? 'To' : 'For'}</span>
+          <input value={to} onChange={(e) => setTo(e.target.value)} disabled={!open || !!busy} />
+        </label>
+        {email && (
+          <label className="draft-block__field">
+            <span>Subject</span>
+            <input value={subject} onChange={(e) => setSubject(e.target.value)} disabled={!open || !!busy} />
+          </label>
+        )}
+        <label className="draft-block__field draft-block__field--text">
+          <textarea aria-label="The words of the draft" value={text} onChange={(e) => setText(e.target.value)} disabled={!open || !!busy} rows={Math.min(16, Math.max(4, text.split('\n').length + 1))} />
+        </label>
+      </div>
+      {open ? (
+        <div className="draft-block__actions">
+          <button type="button" className="btn btn--secondary" disabled={!!busy} onClick={() => run('discard', () => api.draftDiscard(row.botId, row.seq))}>Close the draft unsent</button>
+          <button type="button" className="btn btn--secondary" disabled={!!busy || !changed} onClick={() => run('edit', () => api.draftEdit(row.botId, row.seq, draft))}>Send my edits to {botName}</button>
+          {email && (
+            <button type="button" className="btn btn--primary" disabled={!!busy} onClick={() => run('hand', () => api.draftHand(row.botId, row.seq, draft))}>
+              {busy === 'hand' ? 'Handing to the letters gate…' : 'Hand to the letters gate for my yes'}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className={`draft-block__outcome is-${body.status}`}>
+          {body.status === 'handed' ? 'Handed to the letters gate. It is sent only when you say yes there.'
+            : body.status === 'discarded' ? 'Closed unsent.'
+            // the hall never sends: only the letters gate can, and only it can say so
+            : body.status === 'sent' ? 'Sent by the letters gate.'
+            : `Status: ${body.status}`}
+        </div>
+      )}
+      {body.status === 'edited' && open && <p className="draft-block__said">Your edits went to {botName}.</p>}
+      {body.gate && <p className={`draft-block__said${body.status === 'handed' ? '' : ' is-refused'}`} role="status">{body.gate}</p>}
+      {error && <p className="draft-block__said is-refused" role="alert">{error}</p>}
+    </section>
+  );
+}
+
 export function DraftCard({ body }: { body: Card<'draft'> }) {
   const { busy, error, run } = useBusy();
   const user = useStore((s) => s.user);
@@ -199,10 +281,10 @@ export function CardRow({ row }: { row: Row }) {
   const b = row.body;
   if (b.type !== 'card') return null;
   switch (b.card) {
-    case 'approval': return <ApprovalCard body={b} />;
+    case 'approval': return <ApprovalCard body={b} botId={row.botId} />;
     case 'question': return <QuestionCard row={row} body={b} />;
     case 'connect': return <ConnectCard row={row} body={b} />;
-    case 'draft': return <DraftCard body={b} />;
+    case 'draft': return b.house ? <HouseDraftCard row={row} body={b} /> : <DraftCard body={b} />;
     default: return null;
   }
 }
