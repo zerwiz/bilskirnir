@@ -15,7 +15,10 @@ export function PreviewTab({ bot }: { bot: Bot }) {
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    api.handsPreview(bot.id).then((x) => { if (live) { setP(x); setFailed(null); } }).catch((e) => live && setFailed((e as Error).message || 'The hall did not answer.'));
+    api.handsPreview(bot.id).then((x) => { if (live) { setP(x); setFailed(null); } }).catch((e) => {
+      const why = (e as Error).message && !/^Failed to fetch$/i.test((e as Error).message) ? (e as Error).message : 'the hall did not answer at /api/hands/preview';
+      if (live) setFailed(`The page could not be shown: ${why}.`);
+    });
     return () => { live = false; };
   }, [bot.id, version]);
 
