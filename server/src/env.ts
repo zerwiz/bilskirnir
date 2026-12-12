@@ -72,6 +72,8 @@ export const env = {
   /** Extra MCP servers every managed bot gets, as a JSON object of Hermes `mcp_servers` entries (e.g. X's XMCP). */
   extraMcpServers: process.env.EXTRA_MCP_SERVERS ?? '',
   // ---- the pi engine (plan 259 §15.7): one `pi --mode rpc` per conversation ----
+  /** The engine a new agent gets: pi (default) or hermes. The hall's first agent is always the machine's own Hermes. */
+  defaultEngine: ((process.env.BILSKIRNIR_DEFAULT_ENGINE ?? 'pi').trim().toLowerCase() === 'hermes' ? 'hermes' : 'pi') as 'pi' | 'hermes',
   /** The `pi` CLI. A bare name is looked up on PATH. */
   piBin: process.env.PI_BIN || 'pi',
   /** Where each pi agent's folder lives (its sign-in links, settings, sessions and workspace). */

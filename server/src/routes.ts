@@ -53,8 +53,10 @@ function createBot(userId: string, b: { name: string; label?: string; descriptio
   ).run(id, userId, b.name.trim().slice(0, 60) || 'New agent', b.label ?? '', b.description ?? '', b.instructions ?? '', shape, color, b.mode === 'teammate' ? 'teammate' : 'personal', b.isPrimary ? 1 : 0, now(), now());
   // A new plain agent starts without a shell or files (plan 396 rank 1); the hall's first agent keeps the whole list.
   if (!b.isPrimary) db.prepare('UPDATE bots SET tools=? WHERE id=?').run(JSON.stringify(PLAIN_TOOLSETS), id);
-  // The first bot is the agent that already runs on the computer; the others get an engine of their own.
-  if (assignEngine(id) === 'managed') provisionEngine(id);
+  // The first bot is the agent that already runs on the computer. Every other new agent runs on pi (plan 259 §15.7),
+  // unless the hall is told otherwise (BILSKIRNIR_DEFAULT_ENGINE=hermes): then it gets a Hermes gateway of its own.
+  if (!b.isPrimary && env.defaultEngine === 'pi') db.prepare("UPDATE bots SET engine='pi' WHERE id=?").run(id);
+  else if (assignEngine(id) === 'managed') provisionEngine(id);
   hub.emit(userId, { type: 'roster' });
   return getBot(id)!;
 }
@@ -249,7 +251,7 @@ api.patch('/bots/:id', async (c) => {
   if (p.avatarColor !== undefined && !COLORS.includes(p.avatarColor)) return c.json({ error: `unknown colour: ${String(p.avatarColor).slice(0, 40)}` }, 400);
   let tools: string[] | null = null;
   if (p.tools !== undefined) {
-    if (b.engine !== 'managed') return c.json({ error: 'The first agent runs on an engine the hall does not write; its tools are set where it is set up.' }, 400);
+    if (b.engine !== 'managed' && b.engine !== 'pi') return c.json({ error: 'The first agent runs on an engine the hall does not write; its tools are set where it is set up.' }, 400);
     tools = askedTools(p.tools);
     if (!tools) return c.json({ error: `choose at least one of: ${AGENT_TOOLSETS.join(', ')}` }, 400);
   }
@@ -259,9 +261,12 @@ api.patch('/bots/:id', async (c) => {
   }
   if (tools && JSON.stringify(tools) !== b.tools) {
     db.prepare('UPDATE bots SET tools=?, updated_at=? WHERE id=?').run(JSON.stringify(tools), now(), b.id);
-    // The engine reads its tool list when it starts: write the home anew and start it again.
-    await writeHome(b.id);
-    restartEngine(b.id).catch((e) => console.warn('[engine] restart failed', e?.message ?? e));
+    // The engine reads its tool list when it starts: write the home anew and start it again. A pi agent's next turn
+    // resumes its conversation with the new tools by itself (pi-engine.ts).
+    if (b.engine === 'managed') {
+      await writeHome(b.id);
+      restartEngine(b.id).catch((e) => console.warn('[engine] restart failed', e?.message ?? e));
+    }
   }
   if (b.kind !== 'room') {
     if (['name', 'label', 'description'].some((k) => p[k] !== undefined)) syncPersona(b.id);

@@ -1,5 +1,4 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, now } from './db.js';
@@ -94,7 +93,7 @@ export interface SpawnSpec {
   agentDir: string;
   cwd: string;
   tools: string[];
-  /** What the hall adds to pi's system prompt; a change restarts the session (resumed) before the next turn. */
+  /** What the hall adds to pi's system prompt; it is read when pi starts (a change waits for the next start). */
   prompt: string;
   choice: PiChoice | null;
   thinking: string;
@@ -105,7 +104,6 @@ export class PiSession {
   readonly key: string;
   readonly child: ChildProcess;
   readonly startedAt = now();
-  readonly promptHash: string;
   lastUsed = now();
   busy = false;
   choice: PiChoice | null;
@@ -120,7 +118,6 @@ export class PiSession {
 
   constructor(readonly spec: SpawnSpec, resumeFrom: string | null) {
     this.key = `${spec.botId}:${spec.generation}`;
-    this.promptHash = hash(spec.prompt);
     this.choice = spec.choice;
     this.thinking = spec.thinking;
     const sessionDir = path.join(piFolder(spec.botId), 'sessions', `g${spec.generation}`);
@@ -246,8 +243,6 @@ export class PiSession {
   }
 }
 
-const hash = (s: string) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
-
 const sessions = new Map<string, PiSession>();
 const opening = new Map<string, Promise<PiSession>>();
 
@@ -255,8 +250,9 @@ const opening = new Map<string, Promise<PiSession>>();
 export const piSessionsOf = (botId: string) => [...sessions.values()].filter((s) => s.spec.botId === botId);
 
 /**
- * The conversation's pi, started (or resumed from its session file) when it is not running. A running pi whose
- * system prompt has changed is stopped and resumed with the new one, but never in the middle of a turn.
+ * The conversation's pi, started (or resumed from its session file) when it is not running. A running pi whose tools
+ * have changed (the agent's walls) is stopped and resumed with the new set, never in the middle of a turn. A changed
+ * system prompt (a liked answer, a routine, the connected apps) is not worth a restart: it is read at pi's next start.
  */
 export function piSession(spec: SpawnSpec): Promise<PiSession> {
   const key = `${spec.botId}:${spec.generation}`;
@@ -264,7 +260,7 @@ export function piSession(spec: SpawnSpec): Promise<PiSession> {
   if (pend) return pend;
   const p = (async () => {
     let s = sessions.get(key);
-    const stale = s && !s.busy && (s.promptHash !== hash(spec.prompt) || s.spec.tools.join(',') !== spec.tools.join(','));
+    const stale = s && !s.busy && s.spec.tools.join(',') !== spec.tools.join(',');
     if (s && stale) { await s.stop('settings changed'); s = undefined; }
     if (s && !s.exited) return s;
     const resume = piSessionFile(spec.botId, spec.generation);

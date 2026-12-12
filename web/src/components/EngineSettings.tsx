@@ -26,6 +26,36 @@ function catProviders(v: ModelsView | null, where: 'local' | 'online') {
     .sort((a, b) => Number(b.models.some((m) => m.allowed)) - Number(a.models.some((m) => m.allowed)));
 }
 
+/**
+ * Which engine runs this agent's chat (plan 259 §15.7): one control per agent. pi is the default for a new agent;
+ * Hermes stays, and nothing of either is removed by a move.
+ */
+function EngineChoice({ bot, engine, onEngine }: { bot: Bot; engine: EngineInfo; onEngine: (e: EngineInfo) => void }) {
+  const [busy, setBusy] = useState<'pi' | 'hermes' | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const move = async (to: 'pi' | 'hermes') => {
+    if (busy || engine.engine === to) return;
+    setBusy(to); setNote(null);
+    try { onEngine((await configApi.switchEngine(bot.id, to)).engine); }
+    catch (e) { setNote(`Couldn’t move ${bot.name} to ${to === 'pi' ? 'pi' : 'Hermes'}: ${(e as Error).message}`); }
+    finally { setBusy(null); }
+  };
+  return (
+    <>
+      <div className="engine__where engine__runs" role="radiogroup" aria-label={`Engine that runs ${bot.name}`}>
+        {(['pi', 'hermes'] as const).map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={engine.engine === k} disabled={!!busy}
+            className={`engine__where-btn${engine.engine === k ? ' is-on' : ''}`} onClick={() => move(k)}>
+            {busy === k ? 'Moving…' : k === 'pi' ? 'Run on pi' : 'Run on Hermes'}
+            <span>{k === 'pi' ? 'every provider, one engine' : 'its own gateway and messaging'}</span>
+          </button>
+        ))}
+      </div>
+      {note && <div className="voice-error" role="alert">{note}</div>}
+    </>
+  );
+}
+
 export function EngineSettings({ bot }: { bot: Bot }) {
   const viewerOpen = useStore((s) => s.viewerOpen);
   const set = useStore((s) => s.set);
@@ -122,6 +152,7 @@ export function EngineSettings({ bot }: { bot: Bot }) {
   if (engine.engine === 'pi') {
     return (
       <div className="panel-card engine">
+        <EngineChoice bot={bot} engine={engine} onEngine={(e) => apply(e)} />
         <PiEngineSettings bot={bot} engine={engine} onEngine={(e) => apply(e, true)} />
       </div>
     );
@@ -162,6 +193,7 @@ export function EngineSettings({ bot }: { bot: Bot }) {
 
   return (
     <div className="panel-card engine">
+      {bot.kind !== 'room' && <EngineChoice bot={bot} engine={engine} onEngine={(e) => apply(e)} />}
       <div className="engine__where" role="radiogroup" aria-label="Where it thinks">
         {(['local', 'online'] as const).map((w) => (
           <button key={w} type="button" role="radio" aria-checked={where === w} className={`engine__where-btn${where === w ? ' is-on' : ''}`}
