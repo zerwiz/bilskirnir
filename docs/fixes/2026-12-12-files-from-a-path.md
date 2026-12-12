@@ -40,3 +40,11 @@ sidebar had no Files tab.
 `web/src/components/Markdown.tsx`, `web/src/components/DetailsPanel.tsx`, `web/src/store.ts`, `web/src/lib/api.ts`,
 `web/src/styles/files.css`, `web/src/main.tsx`, `web/src/dev/fixtures.ts`, `tests/files-screens.mjs`,
 `tests/visual-style.sh`, `docs/the-hands.md`.
+
+## Review fixes (2026-12-12, the design steward's review)
+
+- A failed read no longer says only *The hall did not answer.*: it says *The file could not be read: <the API's
+  reason>. Open it again from the reply.* (a dropped request names `/api/hands/file`). `tests/files-screens.mjs` now
+  makes the file door fail on purpose and checks those words (picture: `docs/img/hands/files-390-down.png`).
+- `files.css` uses the cloth's type steps (`600 --ymir-s-mono-l` head, `--ymir-s-mono-s`, `--ymir-s-caption`), no
+  pixel font size. Both widths ok.

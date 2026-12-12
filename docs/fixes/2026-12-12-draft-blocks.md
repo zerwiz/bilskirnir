@@ -38,3 +38,10 @@ a draft card that only fixtures drew: read-only, with a Send button wired to an 
 `server/test/hands-drafts.test.ts`, `web/src/components/cards/Cards.tsx`, `web/src/lib/api.ts`,
 `web/src/styles/draft.css`, `web/src/main.tsx`, `web/src/dev/fixtures.ts`, `tests/draft-screens.mjs`,
 `tests/visual-style.sh`, `docs/the-hands.md`.
+
+## Review fixes (2026-12-12, the design steward's review)
+
+- The block's closing line no longer says *Sent.* for a status it does not know: the hall never sends. A draft the
+  letters gate reports as sent reads *Sent by the letters gate.*; any other status reads *Status: <status>*.
+- `draft.css` uses the cloth's type steps (`--ymir-s-mono-s`, `--ymir-s-caption`, `--ymir-s-mono-m`), no pixel font
+  size; `tests/visual-style.sh` checks it. `tests/draft-screens.mjs`: both widths ok.
