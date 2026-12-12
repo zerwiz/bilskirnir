@@ -4,7 +4,8 @@ import { configApi, type ModelsView } from '../lib/configApi';
 import { useStore } from '../store';
 import { Icon } from './Icon';
 import { PickList } from './PickList';
-import { PiEngineSettings } from './PiEngineSettings';
+import { RadioCards } from './RadioCards';
+import { PiEngineSettings, WHERE } from './PiEngineSettings';
 
 const STATUS: Record<EngineInfo['status'], string> = { ready: 'ready', starting: 'starting', stopped: 'stopped', error: 'error' };
 
@@ -42,15 +43,9 @@ function EngineChoice({ bot, engine, onEngine }: { bot: Bot; engine: EngineInfo;
   };
   return (
     <>
-      <div className="engine__where engine__runs" role="radiogroup" aria-label={`Engine that runs ${bot.name}`}>
-        {(['pi', 'hermes'] as const).map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={engine.engine === k} disabled={!!busy}
-            className={`engine__where-btn${engine.engine === k ? ' is-on' : ''}`} onClick={() => move(k)}>
-            {busy === k ? 'Moving…' : k === 'pi' ? 'Run on pi' : 'Run on Hermes'}
-            <span>{k === 'pi' ? 'every provider, one engine' : 'its own gateway and messaging'}</span>
-          </button>
-        ))}
-      </div>
+      <RadioCards label={`Engine that runs ${bot.name}`} value={engine.engine} className="engine__runs" busy={busy} busyLabel="Moving…"
+        options={[{ value: 'pi', label: 'Run on pi', hint: 'every provider, one engine' }, { value: 'hermes', label: 'Run on Hermes', hint: 'its own gateway and messaging' }]}
+        onPick={(to) => void move(to)} />
       {note && <div className="voice-error" role="alert">{note}</div>}
     </>
   );
@@ -194,20 +189,12 @@ export function EngineSettings({ bot }: { bot: Bot }) {
   return (
     <div className="panel-card engine">
       {bot.kind !== 'room' && <EngineChoice bot={bot} engine={engine} onEngine={(e) => apply(e)} />}
-      <div className="engine__where" role="radiogroup" aria-label="Where it thinks">
-        {(['local', 'online'] as const).map((w) => (
-          <button key={w} type="button" role="radio" aria-checked={where === w} className={`engine__where-btn${where === w ? ' is-on' : ''}`}
-            onClick={() => {
-              if (where === w) return;
-              setWhere(w); setNote(null);
-              const first = catProviders(catalog, w)[0];
-              setCatProvider(first?.id ?? ''); setCatModel(first?.models.find((m) => m.allowed)?.id ?? '');
-            }}>
-            {w === 'local' ? 'Local' : 'Online'}
-            <span>{w === 'local' ? 'on this machine or the fleet' : 'a hosted provider'}</span>
-          </button>
-        ))}
-      </div>
+      <RadioCards label="Where it thinks" value={where} options={WHERE}
+        onPick={(w) => {
+          setWhere(w); setNote(null);
+          const first = catProviders(catalog, w)[0];
+          setCatProvider(first?.id ?? ''); setCatModel(first?.models.find((m) => m.allowed)?.id ?? '');
+        }} />
       <div className="panel-row panel-row--setting">
         <span>Provider</span>
         <PickList label="Provider" value={catProvider} placeholder={catalog ? 'None found' : 'Looking…'}

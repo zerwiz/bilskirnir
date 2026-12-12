@@ -3,7 +3,7 @@ import type { Bot } from '@shared/types';
 import { api } from '../lib/api';
 import { configApi, conversationsApi } from '../lib/configApi';
 import type { Catalogue } from '@shared/types';
-import { PickList } from './PickList';
+import { PickList, type PickOption } from './PickList';
 import { displayName, useStore } from '../store';
 import { Icon } from './Icon';
 import { Menu } from './Menu';
@@ -12,32 +12,44 @@ import { useDictation } from '../voice/dictation';
 
 const MAX_H = 200;
 
-let catalogueOnce: Promise<Catalogue> | null = null;
+let catalogueAsk: { at: number; p: Promise<Catalogue> } | null = null;
+/** The catalogue for the chip, asked again after a minute; a failed ask is a catalogue that is down, said as such. */
+function chipCatalogue(): Promise<Catalogue> {
+  if (!catalogueAsk || Date.now() - catalogueAsk.at > 60_000) {
+    catalogueAsk = { at: Date.now(), p: configApi.piCatalogue().then((r) => r.catalogue)
+      .catch((e): Catalogue => ({ state: 'down', at: null, providers: [], why: (e as Error).message || 'the hall did not answer' })) };
+  }
+  return catalogueAsk.p;
+}
 
 /**
  * The model of this conversation, on pi (plan 259 §15.7): switchable inside it, from the house's catalogue. The first
- * choice follows the agent's own model.
+ * choice follows the agent's own model. When the catalogue is down or not set the chip says so, rather than offering
+ * nothing but the agent's model.
  */
 function ConversationModel({ bot, onError }: { bot: Bot; onError: (m: string) => void }) {
   const [cat, setCat] = useState<Catalogue | null>(null);
   useEffect(() => {
     let alive = true;
-    (catalogueOnce ??= configApi.piCatalogue().then((r) => r.catalogue).catch((e) => { catalogueOnce = null; throw e; }))
-      .then((c) => { if (alive) setCat(c); }).catch(() => {});
+    void chipCatalogue().then((c) => { if (alive) setCat(c); });
     return () => { alive = false; };
-  }, []);
+  }, [bot.id]);
   const own = bot.piModel ?? 'pi’s default';
-  const options = [{ value: '', label: `Agent’s model`, hint: own },
+  const out = cat && (cat.state === 'down' || cat.state === 'not set');
+  const options: PickOption[] = [{ value: '', label: `Agent’s model`, hint: own },
     ...(cat?.providers ?? []).flatMap((p) => p.models.map((m) => ({ value: `${p.id}/${m.id}`, label: m.id, hint: p.id })))];
+  if (out) options.push({ value: '__catalogue', label: `Catalogue ${cat.state}: no other model can be chosen`, disabled: true });
   if (bot.conversationModel && !options.some((o) => o.value === bot.conversationModel)) options.push({ value: bot.conversationModel, label: bot.conversationModel, hint: 'not in the catalogue' });
   return (
-    <span className="composer__model" title="The model for this conversation">
-      <PickList label="Model for this conversation" value={bot.conversationModel ?? ''} placeholder={own}
+    <span className={`composer__model${out ? ' is-out' : ''}`} title={out ? `The model catalogue is ${cat.state}: ${cat.why ?? ''}` : 'The model for this conversation'}>
+      <PickList label={out ? `Model for this conversation (catalogue ${cat.state})` : 'Model for this conversation'} value={bot.conversationModel ?? ''} placeholder={own}
         options={options}
         onPick={(v) => conversationsApi.model(bot.id, v || null).catch((e) => onError((e as Error).message))} />
+      {out && <span className="composer__model-note" role="status">catalogue {cat.state}</span>}
     </span>
   );
 }
+
 const drafts = new Map<string, string>();
 
 export function Composer({ bot, running }: { bot: Bot; running: boolean }) {

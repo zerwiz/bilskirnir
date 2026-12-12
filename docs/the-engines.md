@@ -30,6 +30,7 @@ its model, its home and its conversations where they were.
 
 ### Choosing a model
 
+The engine control and *Where it thinks* are radio groups: one Tab stop each, and the arrow keys move the choice.
 The Engine panel lists the catalogue, *Local* (this machine's and the fleet's rails) or *Online* (a hosted provider).
 **Use this model** sets the agent's model; **Use pi's default** clears it. The composer of a pi agent carries the
 model of the conversation that is open: *Agent's model*, or any model in the catalogue, switched inside the
@@ -37,7 +38,8 @@ conversation without losing a word.
 
 The catalogue's state is drawn as it is: nothing when it is live, *cached* with its age when a refresh failed, *down*
 with the reason, and *not set* when the catalogue is not on the machine. With it down or not set no model can be
-chosen, and an agent with no model of its own still answers on pi's default.
+chosen, and an agent with no model of its own still answers on pi's default. The composer's chip says so too
+(*catalogue down*), and its list says no other model can be chosen.
 
 A provider is added to pi (`pi auth`, its provider settings), and so to the catalogue. The hall needs no change.
 
@@ -55,3 +57,4 @@ conversation's model in the composer, and the Engine panel with the engine contr
 |---|---|
 | ![The chat on pi at 1440](img/engines/chat-1440.png) | ![The chat on pi at 390](img/engines/chat-390.png) |
 | ![The Engine panel at 1440](img/engines/engine-1440.png) | ![The Engine panel at 390](img/engines/engine-390.png) |
+|  | ![The chip with the catalogue down, at 390](img/engines/chip-down-390.png) |
