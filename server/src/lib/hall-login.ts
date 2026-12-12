@@ -12,10 +12,24 @@
  */
 import { isLoopbackHost } from './walls.js';
 
-export interface HallIdentity { email: string; name?: string }
+/** Who the hall names: an address (Remote-Email, or an address in Remote-User) and/or its login (Remote-User). */
+export interface HallIdentity { email?: string; login?: string; name?: string }
 
 const MARK = ['x-forwarded-for', 'x-forwarded-host', 'forwarded'];
-const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+// An address, as the hall hands it over or as LOCAL_OPERATOR writes it (`name@localhost` has no dot, and is one).
+const EMAIL = /^[^\s@<>,]+@[^\s@<>,]+$/;
+
+/** HALL_OPERATOR: the hall logins and addresses that are the operator, comma-separated, read when asked. */
+export function hallOperators(): string[] {
+  return (process.env.HALL_OPERATOR ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Is this hall identity the operator? By HALL_OPERATOR (login or address), or by LOCAL_OPERATOR's own address. */
+export function isHallOperator(who: HallIdentity, localOperator: string): boolean {
+  const names = hallOperators();
+  const op = localOperator.trim().toLowerCase();
+  return (!!who.login && names.includes(who.login)) || (!!who.email && (names.includes(who.email) || (!!op && who.email === op)));
+}
 
 /** A socket address is loopback: 127.0.0.0/8, ::1, or the IPv4-mapped form of either. */
 export function loopbackSocket(addr: string | undefined): boolean {
@@ -30,9 +44,10 @@ export function hallIdentity(header: (name: string) => string | undefined, remot
   if (!loopbackSocket(remoteAddress)) return null;
   if (!MARK.some((h) => header(h) !== undefined)) return null;
   const email = (header('remote-email') ?? '').trim().toLowerCase();
-  const user = (header('remote-user') ?? '').trim();
-  const address = EMAIL.test(email) ? email : EMAIL.test(user) ? user.toLowerCase() : '';
-  if (!address) return null;
+  const user = (header('remote-user') ?? '').trim().toLowerCase();
+  const address = EMAIL.test(email) ? email : EMAIL.test(user) ? user : '';
+  const login = user && !/[\s,<>]/.test(user) ? user : '';
+  if (!address && !login) return null;
   const name = (header('remote-name') ?? '').trim().slice(0, 80) || undefined;
-  return { email: address, name };
+  return { ...(address ? { email: address } : {}), ...(login ? { login } : {}), ...(name ? { name } : {}) };
 }
