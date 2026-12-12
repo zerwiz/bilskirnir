@@ -2,8 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Bot, Catalogue, EngineInfo } from '@shared/types';
 import { configApi } from '../lib/configApi';
 import { PickList } from './PickList';
+import { RadioCards, type RadioCard } from './RadioCards';
 
 /** "12 min", "1 h 5 min": how long until a moment, in plain words. */
+/** Where an agent's model runs: the house's own rails, or a hosted provider. */
+export const WHERE: RadioCard<'local' | 'online'>[] = [{ value: 'local', label: 'Local', hint: 'on this machine or the fleet' }, { value: 'online', label: 'Online', hint: 'a hosted provider' }];
+
 export function inWords(ms: number): string {
   const m = Math.max(0, Math.round(ms / 60_000));
   if (m < 1) return 'under a minute';
@@ -71,20 +75,12 @@ export function PiEngineSettings({ bot, engine, onEngine }: { bot: Bot; engine: 
 
   return (
     <>
-      <div className="engine__where" role="radiogroup" aria-label="Where it thinks">
-        {(['local', 'online'] as const).map((w) => (
-          <button key={w} type="button" role="radio" aria-checked={where === w} className={`engine__where-btn${where === w ? ' is-on' : ''}`}
-            onClick={() => {
-              if (where === w) return;
-              setWhere(w); setNote(null);
-              const first = (cat?.providers ?? []).find((p) => p.local === (w === 'local'));
-              setProvider(first?.id ?? ''); setModel(first?.models[0]?.id ?? '');
-            }}>
-            {w === 'local' ? 'Local' : 'Online'}
-            <span>{w === 'local' ? 'on this machine or the fleet' : 'a hosted provider'}</span>
-          </button>
-        ))}
-      </div>
+      <RadioCards label="Where it thinks" value={where} options={WHERE}
+        onPick={(w) => {
+          setWhere(w); setNote(null);
+          const first = (cat?.providers ?? []).find((p) => p.local === (w === 'local'));
+          setProvider(first?.id ?? ''); setModel(first?.models[0]?.id ?? '');
+        }} />
       <CatalogueState c={cat} />
       <div className="panel-row panel-row--setting">
         <span>Provider</span>

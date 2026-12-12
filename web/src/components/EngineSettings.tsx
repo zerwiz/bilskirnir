@@ -4,7 +4,8 @@ import { configApi, type ModelsView } from '../lib/configApi';
 import { useStore } from '../store';
 import { Icon } from './Icon';
 import { PickList } from './PickList';
-import { PiEngineSettings } from './PiEngineSettings';
+import { RadioCards } from './RadioCards';
+import { PiEngineSettings, WHERE } from './PiEngineSettings';
 
 const STATUS: Record<EngineInfo['status'], string> = { ready: 'ready', starting: 'starting', stopped: 'stopped', error: 'error' };
 
@@ -162,20 +163,12 @@ export function EngineSettings({ bot }: { bot: Bot }) {
 
   return (
     <div className="panel-card engine">
-      <div className="engine__where" role="radiogroup" aria-label="Where it thinks">
-        {(['local', 'online'] as const).map((w) => (
-          <button key={w} type="button" role="radio" aria-checked={where === w} className={`engine__where-btn${where === w ? ' is-on' : ''}`}
-            onClick={() => {
-              if (where === w) return;
-              setWhere(w); setNote(null);
-              const first = catProviders(catalog, w)[0];
-              setCatProvider(first?.id ?? ''); setCatModel(first?.models.find((m) => m.allowed)?.id ?? '');
-            }}>
-            {w === 'local' ? 'Local' : 'Online'}
-            <span>{w === 'local' ? 'on this machine or the fleet' : 'a hosted provider'}</span>
-          </button>
-        ))}
-      </div>
+      <RadioCards label="Where it thinks" value={where} options={WHERE}
+        onPick={(w) => {
+          setWhere(w); setNote(null);
+          const first = catProviders(catalog, w)[0];
+          setCatProvider(first?.id ?? ''); setCatModel(first?.models.find((m) => m.allowed)?.id ?? '');
+        }} />
       <div className="panel-row panel-row--setting">
         <span>Provider</span>
         <PickList label="Provider" value={catProvider} placeholder={catalog ? 'None found' : 'Looking…'}
