@@ -19,13 +19,16 @@ hex	web/src/styles/config.css	18
 px-font	web/src/styles/config.css	51
 hex	web/src/styles/details.css	3
 px-font	web/src/styles/details.css	28
+px-font	web/src/styles/library.css	13
 hex	web/src/styles/modals.css	4
 px-font	web/src/styles/modals.css	25
+px-font	web/src/styles/plane.css	2
 colour-fn	web/src/styles/screens.css	5
 hex	web/src/styles/screens.css	6
 px-font	web/src/styles/screens.css	3
 hex	web/src/styles/shell.css	1
 px-font	web/src/styles/shell.css	5
+px-font	web/src/styles/signin-note.css	1
 hex	web/src/styles/tokens.css	113
 hex	web/src/styles/viewer.css	36
 px-font	web/src/styles/viewer.css	14
