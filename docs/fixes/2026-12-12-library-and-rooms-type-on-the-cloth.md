@@ -26,3 +26,10 @@ and 1 in `signin-note.css`.
 `tests/cloth-sync.sh` all pass. A static harness of every changed class, with the vendored faces and tokens, rendered
 before and after in Chromium: every size within 1–4 px of where it was, and the heading order kept
 (`docs/img/type-steps-before-after.png`).
+
+## Same day: the view titles keep their size
+
+Ymir gained a title step, `--ymir-s-title` (22 / 28; zerwiz/ymir#1085). `web/src/house-design/` is updated to that
+commit (`cloth-sync.sh --update be4576280`), which also brings Ymir's text-safe tokens. `.library__title` and
+`.plane__title` read `--ymir-s-title` and render at 22 px again (the first commit had them at 18). After #1085 merges,
+the pin moves to Ymir's main.

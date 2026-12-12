@@ -43,7 +43,7 @@
   --ymir-text-0: #cfc3a9; /* bone — primary text */
   --ymir-text-1: rgba(207, 195, 169, 0.82); /* bone, blunted — secondary text */
   --ymir-text-2: #9a8f75; /* bone-dim — tertiary, disabled */
-  --ymir-text-3: #6b6250; /* bone-faint — placeholder */
+  --ymir-text-3: #6b6250; /* bone-faint — a mark, never words: 2.4–3.2:1 (use --ymir-text-quiet for text) */
 
   /* --- House accents (structural only, never chrome) ---------- */
   --ymir-house-ymirlabs: #c9973f; /* bronze — the platform's own house wears the forge accent (was blue) */
@@ -65,6 +65,7 @@
   --ymir-s-mono-s: 12px / 16px;
   --ymir-s-mono-m: 14px / 20px;
   --ymir-s-mono-l: 18px / 24px;
+  --ymir-s-title: 22px / 28px;   /* titles and view heads: the step between the 18 px heading and display (2026-12-12) */
   --ymir-s-display: clamp(28px, 4vw, 44px) / 1.1;
   --ymir-s-body: 15px / 22px;
   --ymir-s-caption: 13px / 18px;
@@ -111,6 +112,13 @@
   --ymir-scrollbar-hover: var(--ymir-steel-2);
   --ymir-ember-rgb: 236, 166, 84;               /* the hearth's sparks (ember.js EMBER_RGB) */
   --ymir-haze-rgb: 214, 138, 64;                /* the hearth's haze (ember.js HAZE_RGB) */
+
+  /* --- Text-safe (2026-12-12): words that must be read meet WCAG AA (4.5:1) on every canvas --------------
+     Measured on bg-0..bg-3, bg-sunk, and the danger, warn and accent washes over bg-0..bg-2
+     (tests/test_cloth_contrast.py). --ymir-danger (#c2584a) is 3.25–4.45:1 there and --ymir-text-3 (#6b6250)
+     2.36–3.24:1: both stay for borders, glyphs, rules and disabled marks, never for words. */
+  --ymir-danger-text: #cf7d72;                  /* blood, lit — words that say something is down or failed (≥ 4.63:1) */
+  --ymir-text-quiet: #9d927c;                   /* the faintest bone that is still read — hints, meta, "dim" (≥ 4.63:1) */
 }
 
 /* Numeric safety for all telemetry */
@@ -119,7 +127,7 @@
 /* Status chips: color + rune + label — never color alone */
 .status-ok    { color: var(--ymir-ok);    background: var(--ymir-ok-dim); }
 .status-warn  { color: var(--ymir-warn);  background: var(--ymir-warn-dim); }
-.status-danger{ color: var(--ymir-danger); background: var(--ymir-danger-dim); }
+.status-danger{ color: var(--ymir-danger-text); background: var(--ymir-danger-dim); } /* was --ymir-danger: 3.69:1 on its wash */
 .status-info  { color: var(--ymir-info);  background: var(--ymir-info-dim); }
 
 @media (prefers-reduced-motion: reduce) {

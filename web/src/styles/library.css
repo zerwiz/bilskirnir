@@ -3,7 +3,7 @@
    Targets are 44 px tall; the focus ring is the bronze chisel; text stays on bone-dim or brighter for AA contrast. */
 
 .library { --library-indent: var(--ymir-space-4); --library-caret: var(--ymir-space-4); }
-.library__title { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); margin: 0; letter-spacing: 0.01em; }
+.library__title { font: 600 var(--ymir-s-title) var(--ymir-font-head); margin: 0; letter-spacing: 0.01em; }
 .library__btn { min-height: 44px; padding-inline: var(--ymir-space-3); }
 .library__btn:focus-visible, .library__row:focus-visible, .library__code:focus-visible, .library__prose a:focus-visible {
   outline: 2px solid var(--ymir-chisel); outline-offset: 2px;

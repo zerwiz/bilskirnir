@@ -7,7 +7,7 @@
 .sidebar-island:has(.sidebar-island__note) { min-height: 48px; }
 .sidebar-island:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
 
-.plane__title { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); margin: 0; }
+.plane__title { font: 600 var(--ymir-s-title) var(--ymir-font-head); margin: 0; }
 .plane__btn { min-height: 44px; padding-inline: var(--ymir-space-3); }
 .plane__btn:focus-visible, .plane__pr:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
 .plane .chat__rooms-btn, .house-view .chat__rooms-btn { width: 44px; height: 44px; }
