@@ -15,6 +15,8 @@ import { useConfigUI } from '../configStore';
 import { Glyph } from './config/glyphs';
 import { LibraryTab } from './config/LibraryTab';
 import { BotTasks } from './config/TasksView';
+import { FilesTab } from './FilesTab';
+import { PreviewTab } from './PreviewTab';
 
 // Other files import this from here; it lives in lib/computer so the viewer can use it too.
 export { computerStatusText };
@@ -52,7 +54,8 @@ export function DetailsPanel() {
   const computer = useStore((s) => s.computer);
   const viewerOpen = useStore((s) => s.viewerOpen);
   const set = useStore((s) => s.set);
-  const [tab, setTab] = useState<'activity' | 'tasks' | 'library'>('activity');
+  const tab = useStore((s) => s.detailsTab);
+  const setTab = (t: typeof tab) => set({ detailsTab: t });
   const [hideSuggested, setHideSuggested] = useState(() => { try { return localStorage.getItem('grokbot.hideSuggested') === '1'; } catch { return false; } });
   if (!bot) return null;
 
@@ -99,6 +102,8 @@ export function DetailsPanel() {
             <button type="button" className={tab === 'activity' ? 'is-active' : ''} onClick={() => setTab('activity')}>Activity</button>
             <button type="button" className={tab === 'tasks' ? 'is-active' : ''} onClick={() => setTab('tasks')}>Errands</button>
             <button type="button" className={tab === 'library' ? 'is-active' : ''} onClick={() => setTab('library')}>The shelf</button>
+            <button type="button" className={tab === 'files' ? 'is-active' : ''} onClick={() => setTab('files')}>Files</button>
+            <button type="button" className={tab === 'preview' ? 'is-active' : ''} onClick={() => setTab('preview')}>Preview</button>
           </div>
         </div>
         {tab === 'activity' ? (
@@ -149,7 +154,7 @@ export function DetailsPanel() {
               </>
             )}
           </div>
-        ) : tab === 'tasks' ? <BotTasks bot={bot} /> : <LibraryTab bot={bot} />}
+        ) : tab === 'tasks' ? <BotTasks bot={bot} /> : tab === 'files' ? <FilesTab bot={bot} /> : tab === 'preview' ? <PreviewTab bot={bot} /> : <LibraryTab bot={bot} />}
       </div>
     </aside>
   );

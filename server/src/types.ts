@@ -130,12 +130,18 @@ export type CardBody =
   | {
       type: 'card';
       card: 'draft';
-      channel: 'email' | 'slack' | 'message';
+      channel: 'email' | 'slack' | 'message' | 'post';
       to: string;
       subject?: string;
       text: string;
+      /** The card's id: an approval's id for a connected app's draft, a draft id (drf_…) for the house's draft block. */
       approvalId: string;
-      status: 'pending' | 'sent' | 'discarded';
+      /** pending: waiting on him · edited: his words went back to the agent · handed: given to the letters gate. */
+      status: 'pending' | 'sent' | 'discarded' | 'edited' | 'handed';
+      /** The house's own draft block (plan 259 track D): editable, sent only through the letters gate. */
+      house?: boolean;
+      /** What the letters gate said when the draft was handed, or why it was not. */
+      gate?: string;
     };
 
 export interface EventBody {
@@ -241,6 +247,8 @@ export type ServerEvent =
   | { type: 'computer'; state: ComputerState }
   | { type: 'routines'; botId: string }
   | { type: 'tasks'; botId: string }
+  /** The agent's hands saw something new (a browser page, a screen): the Preview tab reloads. */
+  | { type: 'hands'; botId: string }
   | { type: 'memories'; botId: string }
   | { type: 'connections' }
   | { type: 'ping' };

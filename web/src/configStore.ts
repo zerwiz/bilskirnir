@@ -8,7 +8,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export type BotSettingsTab = 'general' | 'skills' | 'memories' | 'routines';
 export type AppSection = 'general' | 'computer' | 'models' | 'permissions' | 'apps' | 'account';
 
-export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors';
+export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors' | 'library' | 'rooms' | 'threads';
 
 interface ConfigUI {
   botSettings: { botId: string; tab: BotSettingsTab } | null;
@@ -42,7 +42,8 @@ export function applyTheme(t: Theme) {
 export const useConfigUI = create<ConfigUI>((set, get) => ({
   botSettings: null,
   appSettings: null,
-  view: 'chat',
+  // a link into the Library (#library=<path>) opens on the Library
+  view: typeof location !== 'undefined' && location.hash.startsWith('#library=') ? 'library' : 'chat',
   theme: readTheme(),
   versions: {},
   openBotSettings: (botId, tab = 'general') => set({ botSettings: { botId, tab } }),

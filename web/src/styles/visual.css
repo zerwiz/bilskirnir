@@ -1,0 +1,18 @@
+/* visual.css — inline visuals in a reply (plan 259 §15.9 track D, item 3). House cloth only: every colour, face and
+   space is a token (no hex, no colour function, no font name here). The frame itself is styled inside Visual.tsx from
+   the same tokens. Targets are 44 px; the focus ring is the bronze chisel. */
+.visual { margin: var(--ymir-space-2) 0; border: var(--ymir-border); border-radius: var(--ymir-radius-panel);
+  background: var(--ymir-bg-1); box-shadow: var(--ymir-bevel); overflow: hidden; width: 640px; max-width: 100%; }
+.visual__wait { height: 220px; }
+.visual__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ymir-space-2);
+  padding: 0 var(--ymir-space-1) 0 var(--ymir-space-3); border-bottom: var(--ymir-border); }
+.visual__kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ymir-s-mono-s) var(--ymir-font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ymir-text-2); }
+.visual__toggle { flex-shrink: 0; min-height: 44px; padding: 0 var(--ymir-space-3); border-radius: var(--ymir-radius);
+  font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); }
+.visual__toggle:hover { background: var(--ymir-accent-wash); color: var(--ymir-text-0); }
+.visual__toggle:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: -2px; }
+.visual__frame { display: block; width: 100%; border: 0; background: transparent; color-scheme: dark; }
+.visual__view { padding: var(--ymir-space-3); }
+.visual__error { margin: 0; padding: var(--ymir-space-2) var(--ymir-space-3); color: var(--ymir-danger-text, var(--ymir-text-0));
+  background: var(--ymir-danger-dim); font: var(--ymir-s-caption) var(--ymir-font-body); }
+.md .visual__source { margin: 0; border-radius: 0; max-height: 360px; overflow: auto; }

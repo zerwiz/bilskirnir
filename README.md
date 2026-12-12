@@ -44,7 +44,7 @@ The interface is modeled on Grok Bot. Underneath, every bot is a Hermes agent, s
 | **Your existing Hermes agent, kept as it is** | The first bot is the Hermes agent already running on the computer. Its messaging channels, skills and memory keep working; the app only calls its API. |
 | **Connected apps with approvals** | Bots ask for the app they need and you connect it through Composio. Actions that write (send, post, delete) wait for your OK on a card in the chat. |
 | **Model and subscription per bot** | Pick the provider and model in the bot's Engine panel, or sign in to a subscription on the bot's own screen. |
-| **Voice** | Talk to a bot, or dictate into the composer, in the house's own voice: whisper.cpp hears, Rödd's realtime engine thinks, Kokoro speaks. Real work is handed to the same bot, with the same memory and tools. xAI's voice remains as an opt-in road. |
+| **Voice** | Talk to a bot, or dictate into the composer, in the house's own voice: Rödd's ear hears, Rödd's realtime engine thinks, Kokoro speaks. Real work is handed to the same bot, with the same memory and tools. xAI's voice remains as an opt-in road. |
 | **Voice** | Talk to a bot with xAI's realtime voice modes. Real work is handed to the same bot, with the same memory and tools. |
 | **Research on X** | Every bot has an `x_search` tool, backed by xAI. |
 | **Routines, tasks and a Library** | Recurring jobs on a schedule, a task list per bot, and a place where bots save the files they make. |
@@ -168,7 +168,7 @@ Voice runs on the house's own parts by default (`BILSKIRNIR_VOICE=house`). Nothi
 
 | Part | What it does | Where it comes from |
 |---|---|---|
-| The mic button in the composer | Records in the browser and puts the words in the composer | whisper.cpp (`whisper-cli`, model `ggml-small.en.bin`), run by the server |
+| The mic button in the composer | Records in the browser and puts the words in the composer | Rödd's ear (Ymir's `bin/voice/ear.sh`, from the pin), handed the recording by the server; it runs `whisper-cli` with `ggml-small.en.bin` |
 | Voice chat | A live call with the bot, which hands real work to itself | Rödd's realtime engine (`speech-to-speech`, `:8890`), reached through the server's relay at `/api/voice/realtime` |
 | The voice list and Preview | The Kokoro voices, Rödd's five first; Nanna speaks as `af_nicole` | Kokoro (`kokoro-serve.service`, `:8765`), woken on the first preview |
 
@@ -181,7 +181,8 @@ Voice runs on the house's own parts by default (`BILSKIRNIR_VOICE=house`). Nothi
 | Setting | Default |
 |---|---|
 | `BILSKIRNIR_VOICE` | `house` (`xai` brings back xAI's cloud voice, which needs `XAI_API_KEY`) |
-| `BILSKIRNIR_WHISPER_CLI`, `BILSKIRNIR_WHISPER_MODEL` | `~/whisper.cpp.src/build/bin/whisper-cli`, `~/whisper.cpp/models/ggml-small.en.bin` |
+| `BILSKIRNIR_EAR` | `$YMIR_RUNTIME_DIR/bin/voice/ear.sh` (the pin's ear) |
+| `BILSKIRNIR_WHISPER_CLI`, `BILSKIRNIR_WHISPER_MODEL` | the ear's own defaults (a whisper.cpp `whisper-cli` and the `ggml-small.en` model, each named by path in the seat's settings) — the engine and model the ear is told to use |
 | `BILSKIRNIR_WHISPER_GPU` | `on` (`off` keeps whisper on the CPU) |
 | `BILSKIRNIR_KOKORO_URL`, `BILSKIRNIR_KOKORO_UNIT` | `http://127.0.0.1:8765`, `kokoro-serve.service` (empty = never start it) |
 | `BILSKIRNIR_VOICE_DEFAULT` | `af_nicole` — the voice a bot uses when its saved voice is not a Kokoro voice |

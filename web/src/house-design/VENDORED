@@ -1,0 +1,67 @@
+# VENDORED — the house cloth (Ymir's design system) in this repository, byte for byte.
+#
+# Ymir (github.com/zerwiz/ymir) owns these files; they are copied from midgard/design-system unchanged, so every
+# screen here wears the same stone, bone, bronze and blood as every hall of the house (docs/design.md in Ymir).
+# Never edit a copy: change it in Ymir, then update with
+#   ./cloth-sync.sh --update <ymir commit>        (YMIR_SRC names the Ymir checkout to copy from)
+# ./cloth-sync.sh --check fails when a copy was edited here or differs from Ymir at ymir_ref; --behind when Ymir's
+# main has moved past it.
+#
+# The faces are files too: fonts.css declares them over fonts/*.woff2 (SIL OFL 1.1, fonts/OFL.txt), so no page
+# fetches a face from Google. Import it beside tokens.css.
+ymir_ref: 7b5e9f881cc17b400e51092645c785c493fe668f
+from: midgard/design-system
+files:
+  tokens.css  4d02669243eb92b822efabaf98962e8ccf16d26bb5f37039ab1bff713603a925
+  ember.js  b5fc7774f99117af7cd9c68762907d44486d36a0b6b728183a64a6b3856275dc
+  ember.d.ts  289a80b9f276da02d00794d4302feb4885f6863e0cdcc793a008921ca92ce29a
+  ymir-mark.svg  93106abac97bf8a0203231cea55654e35de3b16726db04bd178476aee702abd3
+  icons.md  4d5851d8d7ad50aad83a18c5b58666667246e5580f2efaa1b7d3eea20899fcdc
+  icons/algiz.svg  07fddcf369cba54c3a23035a757fa64991c35ec05ce5268ed5c2490927ca37b5
+  icons/ansuz.svg  92469707f1ac3f8ef744dfc39c23e1d495756ab1a4cadcee166b0ad904d317b5
+  icons/berkana.svg  b6400c155e64383bad004bab62486c1d44f1662d6caca60fe66c12efe10954a5
+  icons/dagaz.svg  f262c539eae74a00b251ef5e8e34558e1263c964cba26c578ff41f67a80351e4
+  icons/ehwaz.svg  19bd7a9611c24c84708696dab7ef11699450fd5051109f0d75143ea9d21c1852
+  icons/fehu.svg  1f79f03b44cb2a5a66d3b8ded66916b0c587875eb245cddf53f9eaac55433b1e
+  icons/gjallarhorn.svg  043db1675685ac2eaa566c5334e075743baf6ce0a388a7d6e677ea234b242706
+  icons/gungnir.svg  a3ad93a75806cdcf5dad95f4789aa2d4d1d61d0c167f58b72d179ac26ce60513
+  icons/heimdall.svg  73e6a99293ca7f9dd06cc451c56ee89b574f8c2560d5eeb9729a0f0381306dbb
+  icons/ingwaz.svg  edc128f26ca3cbfe0c27f3a34e5ed20cbd7910cbb17152cc070efe6a234b1373
+  icons/jera.svg  32f54fdfa4555ebbadb9bc2868eeed3e335c2388f311f47b651375bdf52ab6b7
+  icons/kaunan.svg  e361c42d99fbbd8d6ae194b82cd0cd38abf2969e9bf2f6ebcb889deeecb3093b
+  icons/laguz.svg  43d0d4b8a0bc2768e4a285db6dc9381f46fe81d9ec2e5295e5cc82f985c80cdb
+  icons/midgard.svg  8759ded9c5d53dac698d5348b402bc8708930a7512ffdd7f81028b8baeffdb42
+  icons/mimirsbrunn.svg  1cd9d08e249506ab50fbb6b447c0991507be6ed2b5e2f5537017ccf2acbcc166
+  icons/othala.svg  69ab3c37aa8e9f0bf33cd0532ff97f289444a8128982c79e8777d865928210e1
+  icons/raidho.svg  a41c747b4a4686be03e886e55bda426a950a1a9ea111e3638f68a36c60b581bf
+  icons/ratatoskr.svg  925c2795e087b0c5ddd910604fcb6d643c4fee82bd5e60e5aef7c5f93e733bd7
+  icons/sowilo.svg  4344f4ff38a043c5ee0ba70e82a3efcde1428f5abab6ff10935433fa6c552539
+  icons/tiwaz.svg  bb3d5f8b9fe98cc3f17b3e21800eda16e5b04de28148a061b1d650a0ce1a4350
+  icons/utgard.svg  378d2e3d93a77301ede417471d487c3476dd6f117ddaaddf849c58e60e80cb62
+  icons/valhalla.svg  5d52c4f66263b9a0f91810af554417d290cc610671e58377ca60fe6544975a41
+  icons/yggdrasil.svg  ffc3c25df963b92efa96f777dd4ce1b35bcf259588d7196e5274e2a3733fefbc
+  fonts.css  af254550ec9c825f02b46d0a9b54710988bf3a4341e7daf84e6ef336a178fbe3
+  fonts/OFL.txt  d0f566bfac6cc2321e95eaf9f6bb7f0c8dca34f21cbb700298e198a7eca4da18
+  fonts/cormorant-normal-400-latin-ext.woff2  aeb47ae07faf841b22e87a63f6c23b5dd0aba805798a99eb5825895d89371602
+  fonts/cormorant-normal-400-latin.woff2  766e1b19fa74895763cef708f4b360b887e5a836725869ca672a0753bf19bd53
+  fonts/cormorant-normal-500-latin-ext.woff2  aeb47ae07faf841b22e87a63f6c23b5dd0aba805798a99eb5825895d89371602
+  fonts/cormorant-normal-500-latin.woff2  766e1b19fa74895763cef708f4b360b887e5a836725869ca672a0753bf19bd53
+  fonts/cormorant-normal-600-latin-ext.woff2  aeb47ae07faf841b22e87a63f6c23b5dd0aba805798a99eb5825895d89371602
+  fonts/cormorant-normal-600-latin.woff2  766e1b19fa74895763cef708f4b360b887e5a836725869ca672a0753bf19bd53
+  fonts/cormorant-normal-700-latin-ext.woff2  aeb47ae07faf841b22e87a63f6c23b5dd0aba805798a99eb5825895d89371602
+  fonts/cormorant-normal-700-latin.woff2  766e1b19fa74895763cef708f4b360b887e5a836725869ca672a0753bf19bd53
+  fonts/ibm-plex-mono-normal-300-latin-ext.woff2  66046fe5fc0ec03e895fcc6e903bf224b03811cf39fa8f4953758823f3c227fb
+  fonts/ibm-plex-mono-normal-300-latin.woff2  c5a1b472aecff6fa991729ccac0735d4ad587f2584c45152609eabc0a66914cf
+  fonts/ibm-plex-mono-normal-400-latin-ext.woff2  7ba7a2b0f611cda114878d9412ed356481ee5232c7b188ac2fad4d01dd6c4263
+  fonts/ibm-plex-mono-normal-400-latin.woff2  7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f
+  fonts/ibm-plex-mono-normal-500-latin-ext.woff2  18f641271b1393a07e1cc09e3528b1abcf4eb7294b454c8a3561d1455abb12c6
+  fonts/ibm-plex-mono-normal-500-latin.woff2  6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea
+  fonts/ibm-plex-mono-normal-600-latin-ext.woff2  9203938fd230cf46d99e63f962b78fcdbe42dddf0937b64c69cb2c693916dc10
+  fonts/ibm-plex-mono-normal-600-latin.woff2  cecb8f0bc58b996a828bc0a23e2814e4acec33f0f531adf565c0248e242061e1
+  fonts/newsreader-italic-200-800-latin-ext.woff2  bb24f6648f75d909eb74535916015c97ef72a1344e532ec7bbaf3f80eb6f389f
+  fonts/newsreader-italic-200-800-latin.woff2  5dfcd10d24af8c82927ba57f7983dd997f7b200594c09c35a1b1ed9fc4597506
+  fonts/newsreader-normal-200-800-latin-ext.woff2  45683de03de37187604102316c0b42c0cb2d8dc9c4140a20ad471c3148cc1278
+  fonts/newsreader-normal-200-800-latin.woff2  6e4f2958c3a7c4a80acde4e5a679abe7e01bc1e30b92be3c7a8b696ef401d101
+  fonts/noto-sans-runic-normal-400-latin-ext.woff2  ac50f4385f4d58c9cfcec4881c5e8106eaf37c09293670c9eac8ffaf0c57586e
+  fonts/noto-sans-runic-normal-400-latin.woff2  d39e25e15b1c840cb48616715a5d665e1001f915072509fb4869fdfef8e6101c
+  fonts/noto-sans-runic-normal-400-runic.woff2  1df38d3d5d4724f8b495e8df062843889c5d60d011f50d7d3c3b4e1376edef36

@@ -5,9 +5,14 @@
 import { door, lastLine, parseToon, run } from './lib/ymir.js';
 
 export interface Seat { pane: string; agent: string; status: string; cwd: string }
+export interface Lane { lane: string; state: string; name: string; started: string; running: string }
 export interface HallReport {
   seats: { status: 'ok' | 'silent'; reason?: string; rows: Seat[]; unread: number };
   arm: { status: 'held' | 'vacant' | 'silent'; reason?: string; holder?: Record<string, string> };
+  /** The heavy lanes (plan 259 §15.14): how many this machine carries, and who holds each. */
+  lanes: { status: 'ok' | 'silent'; reason?: string; count?: string; source?: string; rows: Lane[] };
+  /** The model catalogue (plan 259 §15.14): each provider this machine can reach, and how many models it serves. */
+  models: { status: 'ok' | 'silent'; reason?: string; providers: { provider: string; models: string }[] };
   at: number;
 }
 
@@ -38,7 +43,27 @@ async function readArm(): Promise<HallReport['arm']> {
   return { status: 'held', holder: Object.fromEntries(ARM_FIELDS.filter((k) => row[k]).map((k) => [k, row[k]])) };
 }
 
+async function readLanes(): Promise<HallReport['lanes']> {
+  const script = door('bin', 'heavy-slot.sh');
+  if (!script) return { status: 'silent', reason: 'the heavy lanes door (bin/heavy-slot.sh) is not on this machine', rows: [] };
+  const r = await run('bash', [script, 'status']);
+  const { tables } = parseToon(r.out);
+  if (r.code !== 0 || !tables.lane) return { status: 'silent', reason: r.timedOut ? 'the heavy lanes door did not answer in time' : lastLine(r.err) || `the heavy lanes door exited ${r.code}`, rows: [] };
+  // the lock's path stays on the server
+  return { status: 'ok', count: tables.lanes?.[0]?.count, source: tables.lanes?.[0]?.source,
+    rows: tables.lane.map((l) => ({ lane: l.lane, state: l.state, name: l.name, started: l.started, running: l.running })) };
+}
+
+async function readModels(): Promise<HallReport['models']> {
+  const script = door('bin', 'model', 'catalog.sh');
+  if (!script) return { status: 'silent', reason: 'the model catalogue (bin/model/catalog.sh) is not on this machine', providers: [] };
+  const r = await run('bash', [script, '--providers'], 30_000);
+  const { tables } = parseToon(r.out);
+  if (r.code !== 0 || !tables.providers) return { status: 'silent', reason: r.timedOut ? 'the model catalogue did not answer in time' : lastLine(r.err) || `the model catalogue exited ${r.code}`, providers: [] };
+  return { status: 'ok', providers: tables.providers.map((p) => ({ provider: p.provider, models: p.models })) };
+}
+
 export async function hallReport(): Promise<HallReport> {
-  const [seats, arm] = await Promise.all([readSeats(), readArm()]);
-  return { seats, arm, at: Date.now() };
+  const [seats, arm, lanes, models] = await Promise.all([readSeats(), readArm(), readLanes(), readModels()]);
+  return { seats, arm, lanes, models, at: Date.now() };
 }

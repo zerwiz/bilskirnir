@@ -1,6 +1,6 @@
 // The house's own voice, in place of xAI's cloud.
 //
-//   the ear    whisper.cpp (whisper-cli) on this machine — composer dictation
+//   the ear    Rödd's ear (Ymir's bin/voice/ear.sh, from the pin) — composer dictation; never a second speech stack
 //   the mouth  Kokoro (kokoro-serve, loopback) — the voice list and the preview
 //   the call   Rödd's realtime engine (speech-to-speech, raised by bin/voice/voice-door.sh host), reached
 //              through a same-origin WebSocket relay so the browser never needs the engine's loopback port
@@ -17,12 +17,16 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { db } from './db.js';
 import { userFromCookieHeader } from './lib/auth.js';
 import type { VoiceOption } from './types.js';
+import { ymirRuntime } from './lib/ymir.js';
 
 const home = os.homedir();
 const trimSlash = (s: string) => s.replace(/\/+$/, '');
 
 export const house = {
   road: (process.env.BILSKIRNIR_VOICE ?? 'house').trim().toLowerCase() === 'xai' ? 'xai' as const : 'house' as const,
+  /** The ear is Rödd's (plan 259 track D): this hall hands it a recording and reads its words. */
+  ear: () => process.env.BILSKIRNIR_EAR ?? path.join(ymirRuntime(), 'bin', 'voice', 'ear.sh'),
+  /** The engine and model the ear is told to use (its own defaults otherwise). */
   whisperCli: process.env.BILSKIRNIR_WHISPER_CLI ?? path.join(home, 'whisper.cpp.src/build/bin/whisper-cli'),
   whisperModel: process.env.BILSKIRNIR_WHISPER_MODEL ?? path.join(home, 'whisper.cpp/models/ggml-small.en.bin'),
   /** on = whisper may use the GPU (the house's dictation default); off = CPU only. */
@@ -144,11 +148,11 @@ export async function kokoroSpeak(text: string, voice: string, speed: number, ra
   return wavToPcm16(Buffer.from(await r.arrayBuffer()), rate);
 }
 
-// ---------- the ear: whisper.cpp ----------
+// ---------- the ear: Rödd's ----------
 
-function run(cmd: string, args: string[], input?: Buffer, timeoutMs = 90_000): Promise<{ code: number; out: string; err: string }> {
+function run(cmd: string, args: string[], input?: Buffer, timeoutMs = 90_000, extraEnv: Record<string, string> = {}): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve) => {
-    const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...extraEnv } });
     let out = ''; let err = '';
     const t = setTimeout(() => p.kill('SIGKILL'), timeoutMs);
     p.stdout.on('data', (d) => { out += d; });
@@ -160,24 +164,29 @@ function run(cmd: string, args: string[], input?: Buffer, timeoutMs = 90_000): P
   });
 }
 
-/** Transcribe a browser recording (webm/ogg/mp4) with the house's whisper.cpp. */
+/**
+ * Transcribe a browser recording (webm/ogg/mp4) through Rödd's ear. The recording is made a 16 kHz wav here (the ear's
+ * binary road reads wav), then `ear.sh <wav> --model <model> [--language xx] [--cpu] --json` gives the words.
+ */
 export async function whisperTranscribe(audio: Buffer, language?: string): Promise<string> {
+  const ear = house.ear();
+  if (!fs.existsSync(ear)) throw new Error(`Rödd's ear is not here (${ear}); update Ymir's pin`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bilskirnir-stt-'));
   const wav = path.join(dir, 'speech.wav');
   try {
     const conv = await run(house.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', '-y', wav], audio, 30_000);
     if (conv.code !== 0) throw new Error(`ffmpeg could not read the recording: ${conv.err.slice(0, 200)}`);
-    const args = ['-m', house.whisperModel, '-f', wav, '-nt', '-np'];
-    if (!house.whisperGpu) args.push('-ng');
-    // An .en model only hears English; a multilingual model takes the hint.
-    if (language && /^[a-z]{2}$/.test(language) && !/\.en\b/.test(house.whisperModel)) args.push('-l', language);
-    const r = await run(house.whisperCli, args);
-    if (r.code !== 0) throw new Error(`whisper failed: ${r.err.slice(-200)}`);
-    return r.out
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !/^\[(BLANK_AUDIO|MUSIC|NOISE|SILENCE)\]$/i.test(l))
-      .join(' ')
+    const args = [ear, wav, '--model', house.whisperModel, '--json'];
+    if (!house.whisperGpu) args.push('--cpu');
+    if (language && /^[a-z]{2}$/.test(language)) args.push('--language', language);
+    const r = await run('bash', args, undefined, 120_000, { SNOTRA_WHISPER_BIN: house.whisperCli });
+    if (r.code === 3) return ''; // the ear measured silence: nothing was said
+    if (r.code !== 0) throw new Error(`Rödd's ear could not hear it: ${(r.err || r.out).trim().split('\n').pop()?.slice(0, 200) ?? `exit ${r.code}`}`);
+    const line = r.out.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('{')).pop();
+    if (!line) throw new Error(`Rödd's ear gave no words this hall can read (is the pin's ear older than --json?): ${r.out.slice(0, 120)}`);
+    const text = String(JSON.parse(line).text ?? '');
+    return text
+      .replace(/\[(BLANK_AUDIO|MUSIC|NOISE|SILENCE)\]/gi, ' ')
       .replace(/\s+/g, ' ')
       .trim();
   } finally {
@@ -207,7 +216,7 @@ export async function houseStatus() {
   const [kokoro, realtime] = await Promise.all([kokoroHealthy(), realtimeStatus()]);
   return {
     road: house.road,
-    ear: { whisper: fs.existsSync(house.whisperCli), model: fs.existsSync(house.whisperModel) },
+    ear: { door: fs.existsSync(house.ear()), whisper: fs.existsSync(house.whisperCli), model: fs.existsSync(house.whisperModel) },
     mouth: { kokoro, url: house.kokoroUrl, unit: house.kokoroUnit || null },
     call: realtime,
   };

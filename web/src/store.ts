@@ -23,9 +23,15 @@ interface State {
   computer: ComputerState | null;
   /** Bumped on every `connections` event so open views can refetch. */
   connectionsVersion: number;
+  /** Bumped per agent when its hands saw something new (the Preview tab reloads). */
+  handsVersion: Record<string, number>;
   sseConnected: boolean;
 
   detailsOpen: boolean;
+  /** The right sidebar's tab (plan 259 §15.10): Activity, Errands, the shelf, Files, Preview. */
+  detailsTab: 'activity' | 'tasks' | 'library' | 'files' | 'preview';
+  /** The file the Files tab shows: an absolute path named in a reply. */
+  filePath: string | null;
   sidebarCollapsed: boolean;
   /** Narrow screens only: the rooms list slides in as a drawer. Never remembered. */
   drawerOpen: boolean;
@@ -70,9 +76,12 @@ export const useStore = create<State>((set, get) => ({
   routines: {},
   computer: null,
   connectionsVersion: 0,
+  handsVersion: {},
   sseConnected: false,
   // On a narrow screen the details are an overlay, so they open closed and the choice is not remembered.
   detailsOpen: isWide() && lsGet(LS_DETAILS) !== '0',
+  detailsTab: 'activity',
+  filePath: null,
   sidebarCollapsed: lsGet(LS_SIDEBAR) === '1',
   drawerOpen: false,
   modal: null,
@@ -181,6 +190,9 @@ export const useStore = create<State>((set, get) => ({
       case 'routines':
         if (s.routines[ev.botId] || ev.botId === s.selectedBotId) s.loadRoutines(ev.botId).catch(console.error);
         return;
+      case 'hands':
+        set((st) => ({ handsVersion: { ...st.handsVersion, [ev.botId]: (st.handsVersion[ev.botId] ?? 0) + 1 } }));
+        return;
       case 'tasks':
       case 'memories':
         // Picked up by configStore.ts (Tasks view, Library/Tasks tabs, bot settings).
@@ -211,4 +223,9 @@ export const displayName = (b: Pick<Bot, 'name' | 'label'>) => (b.label ? `${b.n
 
 export function useSelectedBot(): Bot | undefined {
   return useStore((s) => s.bots.find((b) => b.id === s.selectedBotId));
+}
+
+/** Open a path named in a reply in the right sidebar's Files tab. */
+export function openFile(path: string) {
+  useStore.getState().set({ detailsOpen: true, detailsTab: 'files', filePath: path });
 }

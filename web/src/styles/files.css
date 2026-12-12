@@ -1,0 +1,27 @@
+/* files.css — the right sidebar's Files tab and paths in replies (plan 259 track D, item 6). Tokens only. */
+.details__tabs .segmented { flex-wrap: wrap; }
+.details__tabs .segmented button { min-height: 44px; }
+.files-tab { display: flex; flex-direction: column; gap: var(--ymir-space-2); padding: var(--ymir-space-2) var(--ymir-space-3) var(--ymir-space-5); min-width: 0; }
+.files-tab__head { min-width: 0; }
+.files-tab__name { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); color: var(--ymir-text-0); overflow-wrap: anywhere; }
+.files-tab__meta { font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-2); overflow-wrap: anywhere; }
+.files-tab__state { margin: var(--ymir-space-2) var(--ymir-space-3); padding: var(--ymir-space-3); border: 1px dashed var(--ymir-steel-2);
+  border-radius: var(--ymir-radius); font: var(--ymir-s-caption) var(--ymir-font-body); color: var(--ymir-text-1); }
+.files-tab__state.is-down, .files-tab__state.is-refused { border-style: solid; border-color: var(--ymir-steel-2); color: var(--ymir-text-0); }
+.files-tab__state.is-down { border-color: var(--ymir-danger); }
+.files-tab__state a { color: var(--ymir-chisel); }
+.files-tab__image { display: block; max-width: 100%; height: auto; border: var(--ymir-border); border-radius: var(--ymir-radius); }
+.files-tab__code { margin: 0; padding: var(--ymir-space-2) 0; overflow: auto; max-height: 70vh; border: var(--ymir-border); border-radius: var(--ymir-radius);
+  background: var(--ymir-bg-sunk); font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-0); white-space: pre; }
+.files-tab__code:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
+.files-tab__line { display: block; padding-inline-end: var(--ymir-space-3); }
+.files-tab__no { display: inline-block; width: 4ch; margin-inline-end: var(--ymir-space-3); text-align: end; color: var(--ymir-text-2); user-select: none; }
+.files-tab__prose { min-width: 0; }
+/* a path in a reply: a picture drawn small with its name, or a link that opens the Files tab */
+.md .path-link { display: inline; padding: 0; border: 0; background: none; color: var(--ymir-chisel); font: inherit; text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer; overflow-wrap: anywhere; text-align: start; }
+.md .path-link:focus-visible, .inline-image:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
+.inline-image { display: block; max-width: min(100%, 480px); margin: var(--ymir-space-2) 0; padding: 0; border: var(--ymir-border); border-radius: var(--ymir-radius);
+  background: var(--ymir-bg-1); overflow: hidden; cursor: zoom-in; text-align: start; }
+.inline-image img { display: block; max-width: 100%; height: auto; }
+.inline-image span { display: block; min-height: 44px; padding: var(--ymir-space-2) var(--ymir-space-3); font: var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-1); }
