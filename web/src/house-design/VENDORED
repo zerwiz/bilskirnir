@@ -9,10 +9,10 @@
 #
 # The faces are files too: fonts.css declares them over fonts/*.woff2 (SIL OFL 1.1, fonts/OFL.txt), so no page
 # fetches a face from Google. Import it beside tokens.css.
-ymir_ref: 7b5e9f881cc17b400e51092645c785c493fe668f
+ymir_ref: be4576280c3502c1cd53145a9e07a37b2a6eb180
 from: midgard/design-system
 files:
-  tokens.css  4d02669243eb92b822efabaf98962e8ccf16d26bb5f37039ab1bff713603a925
+  tokens.css  301bfb4ebfdc9f81c22f2245d0c36b50f5c1eb0b201387278504ee0a7f535be9
   ember.js  b5fc7774f99117af7cd9c68762907d44486d36a0b6b728183a64a6b3856275dc
   ember.d.ts  289a80b9f276da02d00794d4302feb4885f6863e0cdcc793a008921ca92ce29a
   ymir-mark.svg  93106abac97bf8a0203231cea55654e35de3b16726db04bd178476aee702abd3
