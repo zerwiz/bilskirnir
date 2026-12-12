@@ -135,6 +135,31 @@ Then delete the public URL in Orgo. Screens of the other bots are released when 
 
 </details>
 
+## Behind Gimlé's hall
+
+When the app is reached through Gimlé's hall, the hall's proxy has already signed the person in. It hands the identity
+on as `Remote-User` (the hall login), `Remote-Email` and `Remote-Name`, and proxies to this server on loopback. The app
+believes those headers only on that road: the connection must come from loopback and carry the proxy's forwarding
+mark. A request straight to the port is the machine itself, and its `Remote-*` headers are ignored.
+
+- **Anyone the hall names** is signed in as their own user, found or made by their address.
+- **The operator** is signed in as the `LOCAL_OPERATOR` user, with their agents and conversations, never as a new user.
+  The hall names the operator by its own login and their own mailbox, neither of which is `LOCAL_OPERATOR`. List them
+  in **`HALL_OPERATOR`**, comma-separated, in the `.env` the app starts with:
+
+  ```bash
+  LOCAL_OPERATOR=you@localhost
+  HALL_OPERATOR=your-hall-login,you@example.com
+  ```
+
+  A hall identity whose `Remote-User` or `Remote-Email` matches an entry (any case), or whose address is
+  `LOCAL_OPERATOR`'s own, is the operator. With `HALL_OPERATOR` set and `LOCAL_OPERATOR` empty, the sign-in is
+  refused with a sentence that says why.
+- A hall login with no address, that is not the operator, is refused in words.
+- `HALL_LOGIN=0` turns the road off.
+- Google sign-in through Composio is offered only where `COMPOSIO_API_KEY` is really set up, and never to someone the
+  hall has named.
+
 ## Run it locally
 
 You need **Node.js 22 or newer** and a Hermes gateway with its API server on (`API_SERVER_KEY` in `~/.hermes/.env`).
@@ -277,3 +302,4 @@ Continued from [grokbot-clone](https://github.com/nickvasilescu/grokbot-clone). 
 
 - **2026-11-12** — vendored from Bot HQ (MIT) into `apps/bilskirnir` (plan 259); kept as upstream wrote it, and from here appended, never rewritten.
 - **2026-11-12** — Settings › Models: the hall finds the providers the user already has, one click to use a model per agent, the fleet's allow-list rules it (Eindri `model-door`).
+- **2026-12-12** — *Behind Gimlé's hall* added: the hall's person signed in, the operator mapped by `HALL_OPERATOR` to the `LOCAL_OPERATOR` user (an Eindri of track F, after #33 was deployed).

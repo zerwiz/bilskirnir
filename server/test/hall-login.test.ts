@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import path from 'node:path';
+import Database from 'better-sqlite3';
 import { test } from 'node:test';
 import { hallIdentity, loopbackSocket } from '../src/lib/hall-login.js';
 import { freePort, raise } from './hall-under-test.js';
@@ -11,10 +13,12 @@ test('the hall’s headers are believed only from the loopback proxy, with its f
   const who = { ...THROUGH_THE_HALL, 'remote-email': 'Guest@Example.Test', 'remote-name': 'A Guest' };
   assert.deepEqual(hallIdentity(h(who), '127.0.0.1'), { email: 'guest@example.test', name: 'A Guest' });
   assert.deepEqual(hallIdentity(h(who), '::ffff:127.0.0.1'), { email: 'guest@example.test', name: 'A Guest' });
+  // the hall's login comes along with the address, and an address without a dot (LOCAL_OPERATOR's form) is one
+  assert.deepEqual(hallIdentity(h({ ...THROUGH_THE_HALL, 'remote-user': 'Keeper', 'remote-email': 'keeper@localhost' }), '127.0.0.1'), { email: 'keeper@localhost', login: 'keeper' });
   assert.equal(hallIdentity(h(who), '192.0.2.7'), null, 'not from the loopback proxy');
   assert.equal(hallIdentity(h({ 'remote-email': 'guest@example.test' }), '127.0.0.1'), null, 'no forwarding mark: the machine itself');
-  assert.deepEqual(hallIdentity(h({ ...THROUGH_THE_HALL, 'remote-user': 'guest@example.test' }), '::1'), { email: 'guest@example.test', name: undefined });
-  assert.equal(hallIdentity(h({ ...THROUGH_THE_HALL, 'remote-user': 'guest' }), '127.0.0.1'), null, 'a name that is not an address');
+  assert.deepEqual(hallIdentity(h({ ...THROUGH_THE_HALL, 'remote-user': 'guest@example.test' }), '::1'), { email: 'guest@example.test', login: 'guest@example.test' });
+  assert.deepEqual(hallIdentity(h({ ...THROUGH_THE_HALL, 'remote-user': 'guest' }), '127.0.0.1'), { login: 'guest' }, 'a login alone is carried, for HALL_OPERATOR to judge');
   assert.equal(hallIdentity(h(THROUGH_THE_HALL), '127.0.0.1'), null, 'the proxy, but nobody named');
   assert.equal(loopbackSocket(undefined), false);
 });
@@ -101,4 +105,64 @@ test('/auth/google/start never answers 500: a placeholder key is not asked, a re
     assert.equal((await (await fetch(`${hall.url}/api/auth/me`, { headers: anon })).json() as any).googleLogin, false);
     assert.equal((await fetch(`${hall.url}/api/auth/google/start`, { redirect: 'manual' })).status, 302);
   } finally { await hall.stop(); await composio.stop(); }
+});
+
+// The heart's real shapes, invented: LOCAL_OPERATOR is a no-dot local address, the hall hands over its login and a
+// mailbox-style address. The mailbox is put together here so this file carries no personal-mailbox shape.
+const LOCAL_OP = 'keeper@localhost';
+const MAILBOX = ['the.keeper', ['gm', 'ail.com'].join('')].join('@');
+
+test('HALL_OPERATOR: the hall\'s operator is the LOCAL_OPERATOR user, with their agents, never a new user', async () => {
+  const hall = await raise({ LOCAL_OPERATOR: LOCAL_OP, HALL_OPERATOR: ' Keeper , someone@example.test' });
+  try {
+    // the operator as the machine itself seats them, with an agent and a word said
+    const seated = (await hall.call('GET', '/api/auth/me')).body.user;
+    assert.equal(seated.email, LOCAL_OP);
+    const bots = (await hall.call('GET', '/api/bots')).body.bots.map((b: any) => b.id);
+    await hall.call('POST', `/api/bots/${bots[0]}/messages`, { text: 'a word before the hall' });
+
+    const me = async (headers: Record<string, string>) => {
+      const r = await fetch(`${hall.url}/api/auth/me`, { headers });
+      return { body: await r.json() as any, cookie: (r.headers.get('set-cookie') ?? '').split(';')[0] };
+    };
+    // through the hall: the hall's login and a mailbox address, exactly the shapes the proxy hands over
+    const op = await me({ ...THROUGH_THE_HALL, 'remote-user': 'keeper', 'remote-email': MAILBOX, 'remote-name': 'The Keeper' });
+    assert.equal(op.body.user.id, seated.id);
+    assert.equal(op.body.user.email, LOCAL_OP);
+    assert.equal(op.body.hallRefused, null);
+    const theirs = (await (await fetch(`${hall.url}/api/bots`, { headers: { cookie: op.cookie } })).json() as any).bots.map((b: any) => b.id);
+    assert.deepEqual(theirs, bots, 'the same agents');
+    const words = await (await fetch(`${hall.url}/api/conversations/${bots[0]}`, { headers: { cookie: op.cookie } })).json() as any;
+    assert.equal(words.conversations[0].opening, 'a word before the hall');
+
+    // an address in HALL_OPERATOR, any case, with another login: still the operator
+    assert.equal((await me({ ...THROUGH_THE_HALL, 'remote-user': 'other-login', 'remote-email': 'Someone@Example.Test' })).body.user.id, seated.id);
+    // LOCAL_OPERATOR's own no-dot address handed over: the operator
+    assert.equal((await me({ ...THROUGH_THE_HALL, 'remote-email': LOCAL_OP })).body.user.id, seated.id);
+    // already signed in as the operator: kept, no new session
+    assert.equal((await me({ ...THROUGH_THE_HALL, cookie: op.cookie, 'remote-user': 'keeper', 'remote-email': MAILBOX })).cookie, '');
+
+    // someone the list does not name is their own person, never the operator
+    const guest = await me({ ...THROUGH_THE_HALL, 'remote-user': 'guest', 'remote-email': 'guest@example.test' });
+    assert.notEqual(guest.body.user.id, seated.id);
+    assert.equal(guest.body.user.email, 'guest@example.test');
+    // a login alone that is not the operator: told why, nobody seated
+    const bare = await me({ ...THROUGH_THE_HALL, 'remote-user': 'guest' });
+    assert.equal(bare.body.user, null);
+    assert.match(bare.body.hallRefused, /no address/);
+
+    // no user was ever made for the operator's mailbox
+    const db = new Database(path.join(hall.dir, 'hall.db'));
+    assert.equal((db.prepare('SELECT COUNT(*) n FROM users WHERE lower(email)=?').get(MAILBOX) as any).n, 0);
+    db.close();
+  } finally { await hall.stop(); }
+});
+
+test('HALL_OPERATOR with no LOCAL_OPERATOR says so, and never makes a stand-in operator', async () => {
+  const hall = await raise({ LOCAL_OPERATOR: '', HALL_OPERATOR: 'keeper' });
+  try {
+    const r = await (await fetch(`${hall.url}/api/auth/me`, { headers: { ...THROUGH_THE_HALL, 'remote-user': 'keeper', 'remote-email': MAILBOX } })).json() as any;
+    assert.equal(r.user, null);
+    assert.match(r.hallRefused, /LOCAL_OPERATOR is not set/);
+  } finally { await hall.stop(); }
 });

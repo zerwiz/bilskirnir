@@ -13,7 +13,7 @@ import { assignEngine, provisionEngine, removeEngine, restartEngine, syncPersona
 import { deleteMemory, listMemories, memoryBot } from './engine-memory.js';
 import { machine, machineId } from './machine.js';
 import { catalog, connectedToolkits, deleteConnection, disconnect, googleLoginReady, googleProfile, refuseGoogleLogin, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
-import { hallIdentity } from './lib/hall-login.js';
+import { hallIdentity, isHallOperator } from './lib/hall-login.js';
 import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
@@ -74,17 +74,23 @@ function findOrCreateUser(email: string, name?: string, preferId?: string) {
 api.get('/auth/me', (c) => {
   let user = userFromCookieHeader(c.req.header('cookie'));
   const local = isDirectLocal((h) => c.req.header(h));
-  // One login: a person the hall's proxy has already proved is signed in here as that person (lib/hall-login.ts),
-  // the operator when the address is LOCAL_OPERATOR's. The hall is the authority, so its person wins over an older
-  // session of someone else in the same browser.
+  // One login: a person the hall's proxy has already proved is signed in here as that person (lib/hall-login.ts).
+  // The operator — named by HALL_OPERATOR (hall logins and/or addresses) or by LOCAL_OPERATOR's own address — is
+  // always the LOCAL_OPERATOR user, with their agents and conversations, never a new one. The hall is the authority,
+  // so its person wins over an older session of someone else in the same browser.
   const hall = hallIdentity((h) => c.req.header(h), (c.env as any)?.incoming?.socket?.remoteAddress);
   let hallRefused: string | null = null;
-  if (hall && (!user || user.email.toLowerCase() !== hall.email)) {
+  if (hall) {
     try {
-      const { id } = findOrCreateUser(hall.email, hall.name);
-      createSession(c, id);
-      const r = db.prepare('SELECT * FROM users WHERE id=?').get(id) as any;
-      user = { id, email: r.email, name: r.name, avatarUrl: r.avatar_url ?? null };
+      const operator = isHallOperator(hall, env.localOperator);
+      if (operator && !env.localOperator) throw new UserError('the hall names you as the operator, but LOCAL_OPERATOR is not set on this hall.');
+      if (!operator && !hall.email) throw new UserError(`the hall named you as “${hall.login}” but handed over no address.`);
+      const { id } = operator ? findOrCreateUser(env.localOperator, 'Allfather') : findOrCreateUser(hall.email!, hall.name);
+      if (!user || user.id !== id) {
+        createSession(c, id);
+        const r = db.prepare('SELECT * FROM users WHERE id=?').get(id) as any;
+        user = { id, email: r.email, name: r.name, avatarUrl: r.avatar_url ?? null };
+      }
     } catch (e: any) {
       user = null;
       hallRefused = e instanceof UserError ? e.message : 'The hall’s sign-in could not be taken here.';
