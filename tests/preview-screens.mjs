@@ -60,6 +60,14 @@ for (const s of [{ width: 1440, height: 900, mobile: false }, { width: 390, heig
   fails.push(...(a.low ?? []).map((x) => `contrast ${x}`), ...(a.small ?? []).map((x) => `target ${x}`), ...errors);
   const file = join(out, `${label}-${s.width}.png`);
   await page.screenshot({ path: file });
+  // a preview that cannot be read says why, in the API's words
+  await page.route('**/api/hands/preview?*', (r) => r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'the hands are resting' }) }));
+  await page.locator('.details__tabs button', { hasText: /^Files$/ }).click();
+  await page.locator('.details__tabs button', { hasText: /^Preview$/ }).click();
+  await page.waitForTimeout(600);
+  const said = await page.locator('.preview-tab__state').first().innerText().catch(() => '');
+  if (!/The page could not be shown: the hands are resting\./.test(said)) fails.push(`a failed preview does not say why: "${said}"`);
+  await page.unroute('**/api/hands/preview?*');
   console.log(`${s.width}px: ${fails.length ? 'FAIL' : 'ok'} → ${file}`);
   for (const f of fails) console.log(`   ${f}`);
   if (fails.length) bad++;

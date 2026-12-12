@@ -72,6 +72,11 @@ for (const s of [{ width: 1440, height: 900, mobile: false }, { width: 390, heig
   if (!/^1\s*open/m.test(txt.replace(/ /g, ' '))) fails.push(`the text file has no line numbers: ${txt.slice(0, 80)}`);
   const no = await open('refused', 'the password file');
   if (!/Not shown: \/etc\/passwd/.test(no)) fails.push('/etc/passwd was not refused by name');
+  // a read that fails says which read and why, in the API's words
+  await page.route('**/api/hands/file?*', (r) => r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Skrymir is asleep' }) }));
+  const down = await open('down', 'the start page');
+  if (!/The file could not be read: Skrymir is asleep\. Open it again from the reply\./.test(down)) fails.push(`a failed read does not say why: ${down.slice(0, 120)}`);
+  await page.unroute('**/api/hands/file?*');
   fails.push(...errors);
   console.log(`${s.width}px: ${fails.length ? 'FAIL' : 'ok'} → ${shots.join(', ')}`);
   for (const f of fails) console.log(`   ${f}`);

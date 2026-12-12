@@ -35,3 +35,16 @@ the visuals' text, 44 px buttons. Both widths: ok. `tests/visual-style.sh`: ok.
 `web/src/components/Visual.tsx`, `web/src/components/Markdown.tsx`, `web/src/styles/visual.css`,
 `web/src/dev/fixtures.ts`, `server/src/agent/prompt.ts`, `tests/visual-screens.mjs`, `tests/visual-style.sh`,
 `docs/the-hands.md`.
+
+## Review fixes (2026-12-12, the design steward's review)
+
+- **Series order:** the cloth's order of `docs/design.md` §5.3 — bronze, then steel (`--ymir-violet-1`), then bone
+  (`--ymir-text-2`). Blood (`--ymir-danger`) is no longer a series colour; it reads as failure, and is kept for a
+  series that really is bad. Bronze and steel are close in lightness, so the dash on series 2 and 3, the name at each
+  series' end and *The numbers* stay, by design.
+- **Type steps, not pixels:** the kind label and chart text use `--ymir-s-mono-s` (12/16; the chart's 11 px labels
+  were below the cloth's smallest step), the toggle, error and frame code `--ymir-s-caption`. The unused frame title
+  style is gone. `tests/visual-style.sh` now refuses a pixel `font-size` in the files it checks.
+- **A race the new pictures caught:** at 390 px a frame sometimes reported a near-zero height before its first
+  layout and stayed 48 px tall. The frame now measures html and body, again after load and the next frame, and the
+  hall ignores a height under 24 px. `tests/visual-screens.mjs` three times in a row: both widths ok.

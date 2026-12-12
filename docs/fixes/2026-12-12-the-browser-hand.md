@@ -45,3 +45,9 @@ only the browser on their own desk screen; the right sidebar had no Preview.
 `server/test/hands-browser.test.ts`, `web/src/components/PreviewTab.tsx`, `web/src/components/DetailsPanel.tsx`,
 `web/src/store.ts`, `web/src/lib/api.ts`, `web/src/styles/preview.css`, `web/src/main.tsx`,
 `tests/preview-screens.mjs`, `tests/visual-style.sh`, `docs/the-hands.md`.
+
+## Review fixes (2026-12-12, the design steward's review)
+
+- A Preview that cannot be read says *The page could not be shown: <the API's reason>.* instead of *The hall did not
+  answer.*; `tests/preview-screens.mjs` makes the door fail on purpose and checks the words.
+- `preview.css` uses the cloth's type steps, no pixel font size. Re-proven with the real agent-browser: both widths ok.
