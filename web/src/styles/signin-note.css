@@ -1,5 +1,5 @@
 /* signin-note.css — the sentence the sign-in page says when Google through Composio is not set up, or when the
    hall named someone this hall will not let in. House cloth only: tokens, never a raw colour or a font name. */
-.signin__note { margin: 0 0 var(--ymir-space-4); padding: var(--ymir-space-3) var(--ymir-space-4); border: 1px dashed var(--color-border-primary);
-  border-radius: var(--ymir-radius); font-family: var(--ymir-font-body); font-size: 15px; line-height: 1.5; color: var(--color-text-primary); text-align: center; }
+.signin__note { font: var(--ymir-s-body) var(--ymir-font-body); line-height: 1.5; margin: 0 0 var(--ymir-space-4); padding: var(--ymir-space-3) var(--ymir-space-4); border: 1px dashed var(--color-border-primary);
+  border-radius: var(--ymir-radius); color: var(--color-text-primary); text-align: center; }
 .signin__note--refused { border-style: solid; border-color: var(--ymir-danger); }

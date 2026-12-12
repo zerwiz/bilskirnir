@@ -7,12 +7,12 @@
 .sidebar-island:has(.sidebar-island__note) { min-height: 48px; }
 .sidebar-island:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
 
-.plane__title { margin: 0; font-family: var(--ymir-font-head); font-size: 22px; font-weight: 600; }
+.plane__title { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); margin: 0; }
 .plane__btn { min-height: 44px; padding-inline: var(--ymir-space-3); }
 .plane__btn:focus-visible, .plane__pr:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
 .plane .chat__rooms-btn, .house-view .chat__rooms-btn { width: 44px; height: 44px; }
 .plane__inner { max-width: 860px; }
-.plane__section { margin: var(--ymir-space-5) 0 var(--ymir-space-2); font-family: var(--ymir-font-head); font-size: 19px; font-weight: 600; color: var(--color-text-primary); }
+.plane__section { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); margin: var(--ymir-space-5) 0 var(--ymir-space-2); color: var(--color-text-primary); }
 .plane__section:first-child { margin-top: 0; }
 .plane__state { margin: var(--ymir-space-2) 0; font-size: var(--text-sm); color: var(--ymir-text-2); }
 .plane__state--unset { padding: var(--ymir-space-3) var(--ymir-space-4); border: 1px dashed var(--color-border-primary); border-radius: var(--ymir-radius-panel); }
