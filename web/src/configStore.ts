@@ -8,7 +8,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export type BotSettingsTab = 'general' | 'skills' | 'memories' | 'routines';
 export type AppSection = 'general' | 'computer' | 'models' | 'permissions' | 'apps' | 'account';
 
-export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors' | 'library' | 'rooms' | 'threads';
+export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors' | 'library' | 'rooms' | 'threads' | 'fleet';
 
 interface ConfigUI {
   botSettings: { botId: string; tab: BotSettingsTab } | null;
@@ -43,7 +43,8 @@ export const useConfigUI = create<ConfigUI>((set, get) => ({
   botSettings: null,
   appSettings: null,
   // a link into the Library (#library=<path>) opens on the Library
-  view: typeof location !== 'undefined' && location.hash.startsWith('#library=') ? 'library' : 'chat',
+  // and #fleet opens the Fleet board (a link he can keep on his phone)
+  view: typeof location !== 'undefined' && location.hash.startsWith('#library=') ? 'library' : typeof location !== 'undefined' && location.hash === '#fleet' ? 'fleet' : 'chat',
   theme: readTheme(),
   versions: {},
   openBotSettings: (botId, tab = 'general') => set({ botSettings: { botId, tab } }),
@@ -71,9 +72,10 @@ window.addEventListener('grokbot:event', (e) => {
   if (ev.type === 'memories') bump(`memories:${ev.botId}`);
 });
 
-// Picking a bot anywhere (sidebar, search) goes back to its chat.
+// Picking a bot anywhere (sidebar, search) goes back to its chat. The hall's own first pick on load is not a pick:
+// a page opened by its address (#fleet, #library=) stays open.
 useStore.subscribe((s, prev) => {
-  if (s.selectedBotId !== prev.selectedBotId && useConfigUI.getState().view !== 'chat') useConfigUI.getState().setView('chat');
+  if (s.selectedBotId !== prev.selectedBotId && prev.selectedBotId && useConfigUI.getState().view !== 'chat') useConfigUI.getState().setView('chat');
 });
 
 export const useVersion = (key: string) => useConfigUI((s) => s.versions[key] ?? 0);
