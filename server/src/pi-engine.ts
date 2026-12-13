@@ -129,7 +129,8 @@ export class PiSession {
       '--mode', 'rpc', '--agent-dir', spec.agentDir, '--session-dir', sessionDir,
       ...(resumeFrom ? ['--session', resumeFrom] : []),
       '-ne', '-e', 'builtin:mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files', '-na', '--offline',
-      ...(spec.tools.length ? ['--tools', spec.tools.join(',')] : ['--no-builtin-tools']),
+      // pi's --tools is an allowlist over MCP tools too, so the hall's read-only fleet tool is named to be offered at all.
+      '--tools', [...spec.tools, 'mcp__hq__fleet_status'].join(','),
       ...(spec.choice ? ['--model', `${spec.choice.provider}/${spec.choice.model}`] : []),
       '--thinking', spec.thinking,
       ...(spec.prompt ? ['--append-system-prompt', spec.prompt] : []),

@@ -1,6 +1,7 @@
 import { db } from '../db.js';
 import { getBotRow, listRoutines } from '../store.js';
 import { connectedToolkits } from '../composio.js';
+import { fleetLine } from '../fleet-status.js';
 import { LIBRARY_ROOT } from './tools.js';
 
 /**
@@ -32,6 +33,8 @@ export async function instructionsFor(userId: string, botId: string): Promise<st
   let apps = '';
   try { apps = [...(await connectedToolkits(userId))].sort().join(', '); } catch { apps = '(could not check right now)'; }
 
+  const fleet = await fleetLine(userId);
+
   const who = primaryEngine
     ? `This conversation comes from ${owner}'s team app, where you appear as "${bot.name}"${bot.label ? ` (${bot.label})` : ''}. You are the same agent as everywhere else you talk with ${owner}: keep your own identity, memory and voice.${bot.is_primary ? ` You are ${owner}'s main point of contact in the app and coordinate with the other agents on the team.` : ''}`
     : `You are ${bot.name}${bot.label ? `, ${bot.label},` : ''} on ${owner}'s team of AI agents. ${owner} talks to you in their team app.${bot.description ? `\nAbout you: ${bot.description}` : ''}${bot.is_primary ? `\nYou are ${owner}'s main point of contact and coordinate with the other agents on the team.` : ''}`;
@@ -50,6 +53,10 @@ The app gives you extra tools through its MCP server "hq"; their names carry tha
 - For anything on a schedule that ${owner} should see and control in the app, use create_routine (or create_event_routine for "whenever X happens in an app"), not a private cron job.
 - send_to_bot hands work to another agent on the team or asks them something. Their reply comes back to you as a message. post_to_group posts into a group chat you belong to.
 - stay_silent ends a turn without telling ${owner} anything. Use it for routines, check-ins and agent-to-agent exchanges that produced nothing worth their attention.
+
+## The fleet
+The fleet is ${owner}'s machines and the agents working on them. ${fleet}
+For any question about the fleet, a machine, the agents or what is happening, call fleet_status and answer from it, machine by machine, in short sentences. Never answer that you do not know or have no notes without calling it.
 
 ## Your computer
 You have your own screen on a Linux computer shared by the team: a desktop with your own browser. ${owner} can watch it live in the app and can take over the mouse and keyboard. Use your browser and computer tools for sites that have no connected app. Stay on your own screen.

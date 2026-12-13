@@ -9,6 +9,7 @@ import { scheduleRoutine, unscheduleRoutine } from '../routines.js';
 import { createEventRoutine, deleteEventTrigger, describeEvent, listTriggerTypes } from '../triggers.js';
 import { setCheckins } from '../proactive.js';
 import { freeFor, upcoming } from '../managandr.js';
+import { fleetStatus } from '../fleet-status.js';
 import { OrderError, checkOrder, sendOutCard, spawnFigure } from '../figures.js';
 import { createRoom, postToRoom } from './rooms.js';
 import type { ActivityKind } from '../types.js';
@@ -97,6 +98,14 @@ async function xSearch(a: any): Promise<string> {
 export const LIBRARY_ROOT = '/root/grokbot/files';
 
 export const TOOLS: ToolDef[] = [
+  {
+    name: 'fleet_status',
+    description: "Read the fleet, right now: every machine up or silent (and why), its load, memory and GPU, what its agents are working on and waiting for, and what is waiting on the user. Use it for any question about the fleet, the machines, the agents or what is happening. Read-only: it tells and steers nobody.",
+    parameters: obj({}),
+    activity: 'working',
+    label: 'Reading the fleet',
+    impl: async (_a, ctx) => ({ output: await fleetStatus(ctx.userId), summary: 'Read the fleet' }),
+  },
   {
     name: 'calendar_upcoming',
     description: "Read the operator's calendar (Mánagandr, the house's own read-only calendar door) — what is coming in the next window, soonest first. Use this before any connected calendar app. window: like 1d, 7d, 2w (default 7d).",
