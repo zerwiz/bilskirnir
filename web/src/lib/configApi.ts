@@ -226,3 +226,31 @@ export interface PlaneRoomDetail extends PlaneRoom {
   prompt?: string | null; prompt_path?: string | null; command?: string | null; model?: string | null; timeout?: number | null;
   writer_detail?: { id: string; record?: string; proofs?: string[] } | null; needs?: string[];
 }
+
+/** The fleet board (plan 419 parts 7 and 8): Ymir's `bin/fleet/room.sh board --json`, and `bin/fleet/tell-all.sh`. */
+export interface FleetGpu { name: string; use_pct: number | null; mem_used_mb: number | null; mem_total_mb: number | null; temp_c: number | null }
+export interface FleetAgent { pid: number; harness: string; kind: 'cloudroom' | 'ymir' | 'other'; thread: string | null; cwd: string | null; rss_mb: number | null }
+export interface FleetMachine {
+  host: string; here: boolean; reachable: boolean; error: string | null;
+  state: 'room' | 'hold' | 'unknown'; reasons: string[]; heavy_state: 'room' | 'hold' | 'unknown'; heavy_reasons: string[];
+  unmeasured: string[]; budget: number | null; budget_source: string; agents_total: number | null; workers: number | null; slots_left: number | null;
+  measured_at?: string; cores?: number; load?: { '1m': number; '5m': number; '15m': number } | null; temp_c?: number | null;
+  memory?: { total_mb: number | null; available_mb: number | null; available_pct?: number } | null;
+  swap?: { total_mb: number | null; free_mb: number | null; used_pct?: number } | null;
+  disk?: Record<string, { free_gb: number; used_pct: number } | null>; gpus?: FleetGpu[];
+  agents?: { total: number; by_kind: Record<'cloudroom' | 'ymir' | 'other', number>; list: FleetAgent[] } | null;
+}
+export interface FleetClaim {
+  key: string; role: string; state: 'held' | 'stale' | 'done' | 'released'; seat: string | null; machine: string | null;
+  errand: string | null; agent: string | null; thread: string | null; project: string | null; repo: string | null; branch: string | null;
+  task: string | null; progress: string | null; pct: string | null; waiting: string | null; pr: string | null;
+  started: string | null; heartbeat: string | null; updated: string | null; finished: string | null; age_s: number | null;
+}
+export interface FleetBoard { generated_at: string; from: string; machines: FleetMachine[]; claims: FleetClaim[]; stale_hidden?: number; at: number }
+export type FleetVerb = 'stop' | 'pause' | 'resume' | 'report' | 'say';
+export interface FleetTellTarget { machine: string; kind: 'herdr' | 'cloudroom' | 'arm' | 'machine'; target: string; road: string; result: string; detail: string | null }
+export interface FleetTellReport { verb: FleetVerb; text: string; machine: string | null; dry_run: boolean; targets: FleetTellTarget[] }
+export const fleetBoardApi = {
+  get: (fresh = false) => req<FleetBoard>('GET', `/fleet-board${fresh ? '?fresh=1' : ''}`),
+  tell: (o: { verb: FleetVerb; text?: string; machine?: string; dryRun?: boolean }) => req<FleetTellReport>('POST', '/fleet-board/tell', o),
+};

@@ -15,6 +15,7 @@ import { ConversationsModal } from './components/modals/ConversationsModal';
 import { ConfigLayer } from './components/config/ConfigLayer';
 import { TasksView } from './components/config/TasksView';
 import { NornirView } from './components/config/NornirView';
+import { FleetBoardView } from './components/config/FleetBoardView';
 import { HallView } from './components/config/HallView';
 import { DoorsView } from './components/config/DoorsView';
 import { useConfigUI } from './configStore';
@@ -71,7 +72,7 @@ function Shell() {
   return (
     <div className={`app${collapsed ? ' is-sidebar-collapsed' : ''}${showDetails ? ' has-details' : ''}${drawerOpen ? ' has-drawer' : ''}`}>
       <Sidebar />
-      {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : view === 'hall' ? <HallView /> : view === 'doors' ? <DoorsView /> : view === 'library' ? <LibraryView /> : view === 'rooms' ? <RoomsView /> : view === 'threads' ? <ThreadsView /> : <ChatView />}
+      {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : view === 'hall' ? <HallView /> : view === 'doors' ? <DoorsView /> : view === 'library' ? <LibraryView /> : view === 'rooms' ? <RoomsView /> : view === 'threads' ? <ThreadsView /> : view === 'fleet' ? <FleetBoardView /> : <ChatView />}
       {/* the veil: only drawn on a narrow screen, behind the drawer or the details; a tap folds them away */}
       <div className="shell-veil" aria-hidden onClick={() => useStore.getState().set(drawerOpen ? { drawerOpen: false } : { detailsOpen: false })} />
       {showDetails && <DetailsPanel />}
