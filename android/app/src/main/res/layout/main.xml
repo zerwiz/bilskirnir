@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <WebView
+        android:id="@+id/web"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <ProgressBar
+        android:id="@+id/progress"
+        style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="top"
+        android:indeterminate="false"
+        android:max="100"
+        android:progressTint="@color/bronze"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/note"
+        style="@style/Bilskirnir.Note"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/stone"
+        android:gravity="center"
+        android:text="@string/out_of_reach"
+        android:visibility="gone" />
+</FrameLayout>

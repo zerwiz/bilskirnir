@@ -1,0 +1,8 @@
+# Gradle's own housekeeping and the two files that are this machine's, never the repository's:
+# local.properties names the SDK, .gradle and build/ are products of a build.
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/

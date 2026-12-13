@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/action_reload" android:title="@string/menu_reload" android:showAsAction="never" />
+    <item android:id="@+id/action_signin" android:title="@string/menu_signin" android:showAsAction="never" />
+    <item android:id="@+id/action_browser" android:title="@string/menu_browser" android:showAsAction="never" />
+    <item android:id="@+id/action_about" android:title="@string/menu_about" android:showAsAction="never" />
+</menu>

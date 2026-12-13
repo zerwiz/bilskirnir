@@ -98,7 +98,43 @@ function GeneralSection() {
         </div>
         <div className="cfg-field__hint">System follows your device’s light or dark setting.</div>
       </section>
+      <AndroidAppEntry />
     </>
+  );
+}
+
+// The phone app (android/): every release carries the same asset name, so this link is always the newest build.
+const ANDROID_APK = 'https://github.com/zerwiz/bilskirnir/releases/latest/download/bilskirnir-android.apk';
+const ANDROID_LATEST = 'https://api.github.com/repos/zerwiz/bilskirnir/releases/latest';
+
+/** The Android shell names its own version through `window.BilskirnirAndroid`; a browser has none. */
+function installedAndroidVersion(): string | null {
+  try { return (window as { BilskirnirAndroid?: { version(): string } }).BilskirnirAndroid?.version() ?? null; }
+  catch { return null; }
+}
+
+function AndroidAppEntry() {
+  const [latest, setLatest] = useState<string | null>(null);
+  const installed = installedAndroidVersion();
+  useEffect(() => {
+    fetch(ANDROID_LATEST).then((r) => (r.ok ? r.json() : null))
+      .then((r: { tag_name?: string } | null) => { if (r?.tag_name) setLatest(r.tag_name.replace(/^android-/, '')); })
+      .catch(() => {});
+  }, []);
+  const sub = [latest ? `Newest: ${latest}` : 'The newest build', installed ? `this app: ${installed}` : null].filter(Boolean).join(' · ');
+  return (
+    <section className="cfg-section">
+      <div className="cfg-section__label">Android</div>
+      <div className="cfg-card">
+        <div className="cfg-row">
+          <div className="cfg-row__text">
+            <div className="cfg-row__title">Get the Android app</div>
+            <div className="cfg-row__sub">{sub}. {installed ? 'It downloads in your browser and installs over this one.' : 'Open the link on the phone and allow your browser to install it.'}</div>
+          </div>
+          <button type="button" className="cfg-btn cfg-btn--primary" onClick={() => window.open(ANDROID_APK, '_blank', 'noopener')}>{installed && latest && installed !== latest ? 'Update the app' : 'Download the app'}</button>
+        </div>
+      </div>
+    </section>
   );
 }
 
