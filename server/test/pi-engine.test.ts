@@ -117,6 +117,21 @@ test('a pi bot answers through pi, draws its tool steps, resumes after a kill, a
   }
 });
 
+test('a plain pi agent gets no tool allowlist, so it keeps every one of the hall\'s own tools', async () => {
+  const dir = ground();
+  const hall = await raise({ PI_BIN: STUB, PI_ENGINES_DIR: path.join(dir, 'pi') }, dir);
+  try {
+    const bot = (await hall.call('POST', '/api/bots', { name: 'Plain' })).body.bot;
+    assert.ok(!bot.tools.includes('file') && !bot.tools.includes('terminal'), 'a new agent holds no file and no shell tools');
+    const sw = await hall.call('POST', `/api/bots/${bot.id}/engine/switch`, { to: 'pi' });
+    assert.equal(sw.status, 200, sw.text);
+    await say(hall, bot.id, 'hello');
+    const argv = argvLog(dir, bot.id)[0].argv as string[];
+    assert.ok(argv.includes('--no-builtin-tools'), 'no built-in pi tools');
+    assert.ok(!argv.includes('--tools'), 'no allowlist, which would hide the hall\'s other tools');
+  } finally { await hall.stop(); }
+});
+
 test('the hall closes every pi when it stops', async () => {
   const dir = ground();
   const hall = await raise({ PI_BIN: STUB, PI_ENGINES_DIR: path.join(dir, 'pi') }, dir);
