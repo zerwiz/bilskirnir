@@ -10,6 +10,7 @@ import { ToolkitLogo } from './ToolkitLogo';
 import { VoiceSettings } from './VoiceSettings';
 import { ComputerScreen, type ScreenMode } from './ComputerViewer';
 import { EngineSettings } from './EngineSettings';
+import { EngineCapabilities } from './EngineCapabilities';
 import { MembersCard } from './MembersCard';
 import { useConfigUI } from '../configStore';
 import { Glyph } from './config/glyphs';
@@ -151,6 +152,10 @@ export function DetailsPanel() {
                 <section>
                   <div className="section-label">The engine</div>
                   <EngineSettings bot={bot} />
+                </section>
+                <section>
+                  <div className="section-label">What it can use</div>
+                  <EngineCapabilities bot={bot} />
                 </section>
                 <section>
                   <div className="section-label">The voice</div>

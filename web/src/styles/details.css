@@ -104,7 +104,7 @@
 .engine__where-btn span { font-size: 11px; color: var(--color-text-tertiary); }
 .engine__where-btn.is-on { border-color: var(--color-primary); background: var(--color-bg-active); }
 .engine__held { font-size: 11px; color: var(--color-text-tertiary); margin: -2px 0 6px; }
-.engine__now { font-size: 11px; color: var(--color-text-tertiary); margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.engine__now { font-size: 11px; color: var(--color-text-tertiary); margin-left: auto; text-align: end; overflow-wrap: anywhere; min-width: 0; }
 
 .picklist { position: relative; min-width: 0; max-width: 62%; }
 .picklist__button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 2px 6px 2px 8px; border-radius: 8px;
@@ -122,3 +122,19 @@
 .picklist__option.is-selected { background: var(--color-bg-active); }
 .picklist__hint { font-size: 11px; color: var(--color-text-tertiary); white-space: nowrap; }
 .picklist__empty { padding: 8px; font-size: 12px; color: var(--color-text-tertiary); }
+
+/* plan 421 part 4b: what a bot's Hermes can use, read-only */
+.caps { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+.caps__source { padding: 6px 8px 2px; font-size: var(--text-xs); color: var(--color-text-tertiary); }
+.caps__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 8px 2px; font-size: var(--text-xs); color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.6px; }
+.caps__head span { text-transform: none; letter-spacing: 0; color: var(--color-text-tertiary); }
+.caps__list { list-style: none; margin: 0; padding: 0; }
+.caps__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; padding: 4px 8px; font-size: var(--text-xs); color: var(--color-text-secondary); }
+.caps__row .engine__state { color: var(--color-text-primary); }
+.caps__meta { color: var(--color-text-tertiary); white-space: nowrap; }
+.caps__why { flex-basis: 100%; color: var(--color-danger); overflow-wrap: anywhere; }
+.caps__chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px; }
+.caps__chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-full); border: 0.5px solid var(--color-border-tertiary); background: var(--color-bg-elevated); font-size: var(--text-xs); color: var(--color-text-secondary); }
+.caps__chip em { font-style: normal; color: var(--color-text-tertiary); }
+.caps__chip.is-off { opacity: 0.5; text-decoration: line-through; }
+.caps__more { align-self: flex-start; margin: 2px 8px 0; }

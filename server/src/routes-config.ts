@@ -13,7 +13,7 @@ import { computerState, readyScreen, resetBotScreen } from './computer.js';
 import { box } from './box.js';
 import { orgo } from './orgo.js';
 import { openTerminal } from './desk.js';
-import { engineHome, engineInfo, engineKind, forgetEngineOptions, reloadEngine, restartEngine, stopOwnScreen, switchEngine } from './engine.js';
+import { engineCapabilities, engineHome, engineInfo, engineKind, forgetEngineOptions, reloadEngine, restartEngine, stopOwnScreen, switchEngine } from './engine.js';
 import { stopPi } from './pi-engine.js';
 import { detect, forBrowser, PRESETS, readChoices, modelsDirFor } from './models/detect.js';
 import { addProvider, choose, chooseFallback, readFallback, removeProvider } from './models/choose.js';
@@ -124,6 +124,13 @@ configApi.get('/bots/:id/engine', async (c) => {
   const b = ownBot(c.get('user').id, c.req.param('id'));
   if (!b) return c.json({ error: 'not found' }, 404);
   return c.json({ engine: await engineInfo(b.id) });
+});
+
+/** What the bot's Hermes can use (plan 421 part 4b): MCP servers, toolsets, skills. Read-only; never a secret. */
+configApi.get('/bots/:id/capabilities', async (c) => {
+  const b = ownBot(c.get('user').id, c.req.param('id'));
+  if (!b) return c.json({ error: 'not found' }, 404);
+  return c.json({ capabilities: await engineCapabilities(b.id) });
 });
 
 /** Which model this bot's turns ask for. Empty values go back to the agent's own default. */
