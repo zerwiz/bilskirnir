@@ -173,6 +173,12 @@ else
   fi
 fi
 
+# One engine (2026-12-13): HERMES_URL is the port her OWN home's gateway listens on, as that home's .env names it
+# (start.sh raises it there). The default port was written here instead, so a home whose gateway ran on another port
+# had her panel read one engine while the machine's own Hermes, on the default port, answered her chat.
+HOME_PORT="$(grep -E '^API_SERVER_PORT=' "$ENGINE/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"' ")"
+case "$HOME_PORT" in ''|*[!0-9]*) ;; *) HPORT="$HOME_PORT" ;; esac
+
 # ── the ear, found where this machine keeps it (plan 275 S16, 2026-11-12) ──
 # The paths were one machine's own (~/whisper.cpp.src/build/bin, ~/whisper.cpp/models), so on another, where
 # whisper-cpp comes from the package manager (/usr/bin/whisper-cli) and the model sits in ~/.local/share, the hall
@@ -237,7 +243,8 @@ PY
   managed >> "$ENVF"
   say ".env managed block written"
 else
-  grep -q "^PRIMARY_BOT_NAME=$NAME\$" "$ENVF" 2>/dev/null && say ".env current" || { say ".env stale or missing"; fail=1; }
+  grep -q "^PRIMARY_BOT_NAME=$NAME\$" "$ENVF" 2>/dev/null && grep -q "^HERMES_URL=http://127.0.0.1:$HPORT\$" "$ENVF" 2>/dev/null \
+    && say ".env current" || { say ".env stale or missing (HERMES_URL must be her home's gateway, port $HPORT)"; fail=1; }
 fi
 
 # ── 6. the code's dependencies, from the lock files ─────────────────────────────

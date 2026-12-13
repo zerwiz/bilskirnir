@@ -28,6 +28,10 @@ fs.appendFileSync(path.join(home, 'logs', 'agent.log'), [
 fs.mkdirSync(path.join(home, 'skills', 'research', 'arxiv'), { recursive: true });
 fs.writeFileSync(path.join(home, 'skills', 'research', 'arxiv', 'SKILL.md'), '---\nname: arxiv\ndescription: find papers\n---\nbody\n');
 
+/** The model its config.yaml names now (`model.default`), as a gateway reports it. */
+const configModel = () => {
+  try { return /^\s*default:\s*["']?([^"'\n]+)["']?\s*$/m.exec(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'))?.[1]?.trim() ?? null; } catch { return null; }
+};
 const send = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 const server = http.createServer(async (req, res) => {
   let body = '';
@@ -36,9 +40,18 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/health') return send(res, 200, { status: 'ok', version: 'stub' });
   if ((req.headers.authorization ?? '') !== `Bearer ${key}`) return send(res, 401, { error: { message: 'Invalid gateway API key (API_SERVER_KEY)' } });
   if (req.url === '/v1/models') return send(res, 200, { object: 'list', data: [{ id: 'stub-model' }] });
-  if (req.url === '/api/model/options') return send(res, 200, { model: 'stub-model', provider: 'custom', providers: [] });
+  if (req.url === '/api/model/options') return send(res, 200, { model: configModel() ?? 'stub-model', provider: 'custom', providers: [] });
   if (req.url === '/v1/toolsets') return send(res, 200, { object: 'list', data: [{ name: 'web', enabled: true, tools: ['web_search', 'web_extract'] }, { name: 'tts', enabled: false, tools: ['tts'] }] });
   if (req.url === '/v1/skills') return send(res, 500, { error: 'Failed to enumerate skills' });
+  // a run answers with one line naming who answered and on which model (its config.yaml as it is now), so a test can
+  // prove which engine a chat went through
+  if (req.method === 'POST' && req.url === '/v1/runs') return send(res, 200, { run_id: `run-${Date.now()}` });
+  if (req.method === 'GET' && /^\/v1\/runs\/[^/]+\/events$/.test(req.url)) {
+    const model = configModel() ?? 'none';
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.end(`event: run.completed\ndata: ${JSON.stringify({ event: 'run.completed', output: `answered by the engine of ${path.basename(home)} on ${model}` })}\n\n`);
+    return;
+  }
   return send(res, 500, { error: { message: 'the stand-in runs no model' } });
 });
 server.listen(port, '127.0.0.1', () => {

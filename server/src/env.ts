@@ -57,6 +57,39 @@ export function enginePortBaseFor(e: NodeJS.ProcessEnv, dirs: { db: string; engi
   return 39000 + (h % 800) * 20;
 }
 
+/** NAME=value from a dotenv file (quotes stripped); null when the file or the name is missing. */
+function dotenvValue(file: string, name: string): string | null {
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  let out: string | null = null;
+  for (const line of text.split('\n')) {
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!m || m[1] !== name) continue;
+    let v = m[2].trim();
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+    out = v;
+  }
+  return out;
+}
+
+/**
+ * The address of the primary bot's gateway: the one its own Hermes home runs. The home's `.env` names the port its
+ * gateway listens on (API_SERVER_PORT), so that is where the hall talks. HERMES_URL counts only when the home names no
+ * port. On one machine the hall's HERMES_URL said 8642, the machine's own Hermes, while the primary's home ran its
+ * gateway on 8649: the panel showed the home's model and the other agent answered her chat (one engine, not two).
+ */
+export function primaryUrlFor(e: NodeJS.ProcessEnv, home: string): { url: string; mismatch: string | null } {
+  const given = (e.HERMES_URL ?? '').trim().replace(/\/+$/, '');
+  const port = Number(dotenvValue(path.join(home, '.env'), 'API_SERVER_PORT'));
+  if (!Number.isInteger(port) || port <= 0 || port >= 65536) return { url: given || 'http://127.0.0.1:8642', mismatch: null };
+  const url = `http://127.0.0.1:${port}`;
+  let same = !given;
+  try { const g = new URL(given); same = same || (/^(127\.0\.0\.1|localhost|\[::1\])$/.test(g.hostname) && Number(g.port || 80) === port); } catch { /* not a URL */ }
+  return { url, mismatch: same ? null : `HERMES_URL is ${given}, but the primary's own Hermes home (${home}) runs its gateway on port ${port}; the hall talks to ${url}` };
+}
+const primary = primaryUrlFor(process.env, hermesHome);
+if (primary.mismatch) console.warn(`[engine] ${primary.mismatch}`);
+
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
@@ -87,9 +120,12 @@ export const env = {
   // ---- Hermes engine ----
   /** The `hermes` CLI used to start a gateway for each extra bot. */
   hermesBin: process.env.HERMES_BIN ?? 'hermes',
-  /** The primary bot's Hermes home and API server (an agent that already runs; never restarted by us). */
+  /**
+   * The primary bot's Hermes home, and the gateway that home runs (its .env's API_SERVER_PORT; HERMES_URL only when the
+   * home names none). One engine: the panel reads this home, a chosen model is written here, and the chat goes there.
+   */
   hermesHome,
-  hermesUrl: (process.env.HERMES_URL ?? 'http://127.0.0.1:8642').replace(/\/+$/, ''),
+  hermesUrl: primary.url,
   hermesKey: process.env.HERMES_KEY ?? '',
   /** Where each extra bot's own Hermes home lives. Must be outside ~/.hermes so it is a separate tenant. */
   enginesDir,
