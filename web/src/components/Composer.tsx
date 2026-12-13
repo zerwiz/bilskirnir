@@ -20,15 +20,22 @@ export function Composer({ bot, running }: { bot: Bot; running: boolean }) {
   const setModal = useStore((s) => s.setModal);
 
   // Per-bot drafts.
-  useEffect(() => { setText(drafts.get(bot.id) ?? ''); setError(null); ref.current?.focus(); }, [bot.id]);
+  // a chat that opens takes the keyboard's focus on a desk; on a touch screen that would throw the keyboard up unasked
+  useEffect(() => { setText(drafts.get(bot.id) ?? ''); setError(null); if (!window.matchMedia?.('(pointer: coarse)').matches) ref.current?.focus(); }, [bot.id]);
   useEffect(() => { drafts.set(bot.id, text); }, [bot.id, text]);
 
-  // Auto-grow.
+  // Auto-grow. The box is never collapsed to 0 px while it is being typed in: on a phone that collapse made the browser
+  // pan to find the caret on every key and lose the keyboard's composition (brief item 1). It grows when the text
+  // overflows it, and is measured afresh only when the text got shorter.
+  const lastLen = useRef(0);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = '0px';
-    el.style.height = `${Math.min(el.scrollHeight, MAX_H)}px`;
+    const shrank = text.length < lastLen.current;
+    lastLen.current = text.length;
+    if (!text) { el.style.height = ''; el.style.overflowY = 'hidden'; return; }
+    if (shrank) el.style.height = 'auto';
+    if (shrank || el.scrollHeight > el.clientHeight) el.style.height = `${Math.min(el.scrollHeight, MAX_H)}px`;
     el.style.overflowY = el.scrollHeight > MAX_H ? 'auto' : 'hidden';
   }, [text]);
 

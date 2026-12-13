@@ -91,3 +91,56 @@ test('with the plane up, each reader sees the rooms, needs and threads of their 
     assert.match(r.why, /not answering/);
   } finally { await after.stop(); }
 });
+
+test('a thread opens to its output and acts; a room opens to its threads and runs, pauses and resumes; each cut by place', async () => {
+  const { spawn } = await import('node:child_process');
+  const dir = ground();
+  const home = path.join(dir, 'ymirhome');
+  fs.mkdirSync(path.join(home, 'hodd/identity'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'hodd/identity/gimle-access.yaml'), 'people:\n  - email: member@example.test\n    companies: { OtherRealm: member }\n');
+  fs.writeFileSync(path.join(dir, 'plane.token'), 'invented');
+  const port = await freePort();
+  const plane = spawn(process.execPath, [path.resolve(import.meta.dirname, '../../tests/plane-standin.mjs'), String(port), 'invented'], { stdio: 'pipe' });
+  await new Promise<void>((r) => plane.stdout!.once('data', () => r()));
+  const hall = await raise({ BILSKIRNIR_PLANE_URL: `http://127.0.0.1:${port}`, BILSKIRNIR_PLANE_TOKEN_FILE: path.join(dir, 'plane.token') }, dir);
+  try {
+    const t = (await hall.call('GET', '/api/plane/threads/thr_open')).body.thread;
+    assert.equal(t.state, 'open');
+    assert.ok(t.events.some((e: any) => e.type === 'tool.result' && /no lantern list yet/.test(e.data.text)), 'the output travels with the thread');
+    assert.deepEqual(t.actions.slice(0, 3), ['retry', 'dismiss', 'archive']);
+
+    const ev = (await hall.call('GET', `/api/plane/threads/thr_open/events?after=${t.events_next - 1}`)).body;
+    assert.equal(ev.events.length, 1);
+
+    // a verb the thread does not offer is refused before it reaches the plane; one it offers lands
+    assert.equal((await hall.call('POST', '/api/plane/threads/thr_open/stop', {})).status, 409);
+    assert.equal((await hall.call('POST', '/api/plane/threads/thr_open/explode', {})).status, 400);
+    const retried = (await hall.call('POST', '/api/plane/threads/thr_open/retry', {})).body;
+    assert.match(retried.message, /Retrying thread thr_open/);
+    assert.equal((await hall.call('GET', '/api/plane/threads/thr_open')).body.thread.state, 'running');
+
+    const sent = (await hall.call('POST', '/api/plane/threads/thr_chat/messages', { text: 'Yes, order them.' })).body;
+    assert.match(sent.message, /Sent/);
+    assert.equal((await hall.call('POST', '/api/plane/threads/thr_chat/messages', { text: '  ' })).status, 400);
+
+    const room = (await hall.call('GET', '/api/plane/rooms/lantern-check')).body;
+    assert.equal(room.room.command, 'lantern-check --all');
+    assert.deepEqual(room.threads.map((x: any) => x.id), ['thr_open']);
+    assert.match((await hall.call('POST', '/api/plane/rooms/bell-tower/resume', {})).body.message, /back on its schedule/);
+    assert.match((await hall.call('POST', '/api/plane/rooms/bell-tower/pause', {})).body.message, /off until you resume/);
+    const run = (await hall.call('POST', '/api/plane/rooms/lantern-check/run', {})).body;
+    assert.ok(run.thread_id, 'running a room names its new thread');
+    assert.equal((await hall.call('POST', '/api/plane/rooms/lantern-check/explode', {})).status, 400);
+
+    // a write must come as JSON
+    const cookie = member(dir, 'member@example.test');
+    const asForm = await fetch(`${hall.url}/api/plane/threads/thr_elsewhere/archive`, { method: 'POST', headers: { cookie, 'content-type': 'text/plain' }, body: 'x' });
+    assert.equal(asForm.status, 415);
+    // a member sees and acts on the threads of their own place only
+    assert.equal((await fetch(`${hall.url}/api/plane/threads/thr_open`, { headers: { cookie } })).status, 404);
+    assert.equal((await fetch(`${hall.url}/api/plane/threads/thr_open/archive`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' })).status, 404);
+    assert.equal((await fetch(`${hall.url}/api/plane/rooms/lantern-check/run`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' })).status, 404);
+    const own = await fetch(`${hall.url}/api/plane/threads/thr_elsewhere`, { headers: { cookie } });
+    assert.equal(own.status, 200);
+  } finally { plane.kill(); await hall.stop(); }
+});

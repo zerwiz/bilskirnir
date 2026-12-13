@@ -45,6 +45,30 @@ export async function planeGet<T>(route: string, root = false): Promise<PlaneAns
   }
 }
 
+/**
+ * POST a write under /api/v1 (run a room, retry or archive a thread, …). The plane's own sentence comes back as
+ * `message`; a refusal keeps the plane's words. `actor` names who acted (the plane records it).
+ */
+export async function planePost<T = { message?: string }>(route: string, body: Record<string, unknown>, actor: string): Promise<PlaneAnswer<T>> {
+  const base = planeUrl();
+  if (!base) return { state: 'not-set', why: 'the plane is not running yet' };
+  const t = token();
+  try {
+    const r = await fetch(`${base}/api/v1${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-bilskirnir-actor': actor, ...(t ? { authorization: `Bearer ${t}` } : {}) },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(WRITE_TIMEOUT_MS),
+    });
+    const answer = await r.json().catch(() => null) as (T & { error?: { message?: string } }) | null;
+    if (!r.ok) return { state: 'down', why: answer?.error?.message ?? `the plane answered ${r.status}` };
+    return { state: 'live', data: (answer ?? {}) as T };
+  } catch (e: any) {
+    return { state: 'down', why: e?.name === 'TimeoutError' ? `the plane did not answer within ${WRITE_TIMEOUT_MS / 1000} seconds` : 'the plane is not answering' };
+  }
+}
+const WRITE_TIMEOUT_MS = 10_000;
+
 /** The fields of a thread the Library shows. */
 export interface ThreadRef {
   id: string; title: string; state: string; place: string | null; updated_at?: string | null; purpose?: string | null;
