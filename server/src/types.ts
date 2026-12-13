@@ -216,9 +216,26 @@ export interface EngineProvider {
   models: string[];
 }
 
-/** The Hermes agent that runs one bot. */
+/** What a pi engine's open conversation is doing (plan 259 §15.7). */
+export interface PiEngineStatus {
+  running: boolean;
+  pid: number | null;
+  /** Resident memory of the conversation's pi, in MB. */
+  rssMb: number | null;
+  /** When it stops for quiet, if nothing more is said. */
+  stopsAt: number | null;
+  /** provider/model the running pi is on. */
+  model: string | null;
+  lastStop: { at: number; reason: string } | null;
+}
+
+/** The engine that runs one bot: a Hermes agent, or pi. */
 export interface EngineInfo {
   botId: string;
+  /** Which engine runs this bot's chat. */
+  engine: 'hermes' | 'pi';
+  /** Only for a pi bot. */
+  pi?: PiEngineStatus;
   /** Hermes profile name ('default' for the primary bot). */
   profile: string;
   status: 'ready' | 'starting' | 'stopped' | 'error';
@@ -229,6 +246,50 @@ export interface EngineInfo {
   providers: EngineProvider[];
   /** Hermes is running a private screen of its own for this agent, so its computer work is not on the screen the app shows. */
   ownScreen: boolean;
+  /** The bot's own Hermes settings, read from its Hermes home (plan 421 part 4). Absent for a pi bot. */
+  hermes?: HermesSettings | null;
+  /** Something the hall did or found on its own, said once in the panel (e.g. a port held by another program). */
+  notice?: string | null;
+}
+
+/** A model as a Hermes config names it. `baseUrl` is cut to scheme, host and path: never a key or a token. */
+export interface HermesModelRef { model: string; provider: string | null; baseUrl: string | null }
+
+/** What a bot's Hermes config.yaml says it runs on (plan 421 part 4). */
+export interface HermesSettings {
+  /** False when the bot has no Hermes config to read. */
+  found: boolean;
+  model: string | null;
+  provider: string | null;
+  baseUrl: string | null;
+  fallback: HermesModelRef | null;
+}
+
+/** One MCP server of a bot's Hermes (plan 421 part 4b). No address, command, header or env value. */
+export interface HermesMcpServer {
+  name: string;
+  enabled: boolean;
+  /** A program Hermes starts, or a door it reaches over HTTP. */
+  transport: 'program' | 'http';
+  status: 'connected' | 'failing' | 'off' | 'not-running' | 'unknown';
+  /** How many tools it gave, last time it connected. */
+  tools: number | null;
+  /** Why it is failing, in safe words. */
+  note?: string;
+}
+
+/** What a bot's Hermes can use, read-only (plan 421 part 4b). */
+export interface HermesCapabilities {
+  engine: 'hermes' | 'pi' | 'none';
+  found: boolean;
+  /** The bot's own gateway answered. */
+  running: boolean;
+  /** Where the toolsets and skills came from: the running gateway, or the config and files beside it. */
+  source: 'gateway' | 'config';
+  mcp: HermesMcpServer[];
+  toolsets: { name: string; enabled: boolean; tools: number | null }[];
+  skills: { name: string; category: string | null; enabled: boolean }[];
+  notice?: string | null;
 }
 
 export interface Toolkit {

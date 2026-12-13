@@ -1,4 +1,4 @@
-import type { Bot, ComputerState, EngineInfo, LibraryFile, Memory, Routine, Skill, Task, Toolkit } from '@shared/types';
+import type { Bot, ComputerState, EngineInfo, HermesCapabilities, LibraryFile, Memory, Routine, Skill, Task, Toolkit } from '@shared/types';
 import { ApiError } from './api';
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -86,6 +86,7 @@ export const configApi = {
   handback: (botId: string) => req<{ ok: true }>('POST', `/bots/${botId}/handback`),
 
   engine: (botId: string) => req<{ engine: EngineInfo }>('GET', `/bots/${botId}/engine`),
+  capabilities: (botId: string) => req<{ capabilities: HermesCapabilities }>('GET', `/bots/${botId}/capabilities`),
   setEngine: (botId: string, p: { provider?: string | null; model?: string | null }) => req<{ engine: EngineInfo }>('PATCH', `/bots/${botId}/engine`, p),
   /** Opens the provider's sign-in flow in a terminal on the bot's screen. */
   engineLogin: (botId: string, provider?: string) => req<{ ok: true }>('POST', `/bots/${botId}/engine/login`, provider ? { provider } : {}),
@@ -126,7 +127,11 @@ export const figuresApi = {
 };
 
 export interface HouseDoor { id: string; name: string; state: 'up' | 'down' | 'not-set-up' | 'unknown'; gives: string; detail: string; raise: string }
-export const doorsApi = { get: () => req<{ doors: HouseDoor[]; at: number }>('GET', '/doors') };
+export interface DoorCheck { id: string; ok: boolean; answer: string; door: HouseDoor; at: number }
+export const doorsApi = {
+  get: () => req<{ doors: HouseDoor[]; at: number }>('GET', '/doors'),
+  check: (id: string) => req<DoorCheck>('POST', `/doors/${encodeURIComponent(id)}/check`, {}),
+};
 
 export interface TodoReport { status: 'ok' | 'silent'; source: 'board' | 'file' | null; todos: { id: string; title: string; lane: string; due: string | null }[]; reason?: string; at: number }
 export const todosApi = { get: () => req<TodoReport>('GET', '/todos') };
@@ -188,10 +193,36 @@ export interface PlaneNeed { id: string; kind: string; thread_id: string | null;
 export interface PlaneThread {
   id: string; room_id: string | null; title: string; place: string | null; state: string; reason: string | null;
   verdict: { what: string; todo: string } | null; updated_at: string | null; purpose: string | null; progress: number | null;
-  seat: string | null; activity: string | null; pr: { number: number; url: string; state: string; checks?: string } | null;
+  seat: string | null; activity: string | null; pr: { number: number; url: string; state?: string; checks?: string } | null;
+  project?: string | null; pinned?: boolean; hidden?: boolean; children?: number; trigger?: string | null; summary?: string | null; active_at?: string | null;
+  parent_id?: string | null; model?: string | null; queued?: number; later_succeeded?: boolean;
 }
 export const planeApi = {
   status: () => req<{ state: PlaneState; why?: string; version?: string | null }>('GET', '/plane/status'),
   rooms: () => req<{ state: PlaneState; why?: string; rooms: PlaneRoom[]; needs: PlaneNeed[]; needsWhy?: string }>('GET', '/plane/rooms'),
   threads: (words = '') => req<{ state: PlaneState; why?: string; threads: PlaneThread[] }>('GET', `/plane/threads${words ? `?q=${q(words)}` : ''}`),
+  room: (id: string) => req<{ state: PlaneState; why?: string; room?: PlaneRoomDetail; threads?: PlaneThread[] }>('GET', `/plane/rooms/${q(id)}`),
+  thread: (id: string) => req<{ state: PlaneState; why?: string; thread?: PlaneThreadDetail }>('GET', `/plane/threads/${q(id)}`),
+  events: (id: string, after: number) => req<{ state: PlaneState; why?: string; events?: PlaneEvent[]; next?: number; thread?: PlaneThread }>('GET', `/plane/threads/${q(id)}/events?after=${after}`),
+  roomAct: (id: string, verb: 'run' | 'pause' | 'resume') => req<PlaneReceipt>('POST', `/plane/rooms/${q(id)}/${verb}`, {}),
+  threadAct: (id: string, verb: PlaneThreadVerb) => req<PlaneReceipt>('POST', `/plane/threads/${q(id)}/${verb}`, {}),
+  reply: (id: string, text: string) => req<PlaneReceipt>('POST', `/plane/threads/${q(id)}/messages`, { text }),
 };
+export type PlaneThreadVerb = 'retry' | 'dismiss' | 'archive' | 'pin' | 'unpin' | 'hide' | 'unhide' | 'stop' | 'interrupt' | 'pause' | 'resume';
+export interface PlaneReceipt { ok: boolean; message: string; thread_id?: string | null }
+export interface PlaneEvent { seq: number; run_id: string | null; type: string; at: string; data: Record<string, any> & { summary?: string; text?: string; kind?: string } }
+export interface PlaneRun {
+  id: string; state: string; attempt: number; started_at: string | null; ended_at: string | null; lane: string | null; harness: string | null;
+  model: string | null; seat: string | null; exit_code: number | null; outcome: string | null; tokens_in: number | null; tokens_out: number | null;
+}
+export interface PlaneThreadDetail extends PlaneThread {
+  parent_id?: string | null;
+  model?: string | null; started_at?: string | null; ended_at?: string | null; scheduled_for?: string | null;
+  runs: PlaneRun[]; proofs: { name: string; ok: boolean; detail?: string }[]; events: PlaneEvent[]; events_next: number;
+  queue?: { id: string; text: string; by?: string; state: string }[];
+  tree?: { parent: PlaneThread | null; children: PlaneThread[] }; actions: string[];
+}
+export interface PlaneRoomDetail extends PlaneRoom {
+  prompt?: string | null; prompt_path?: string | null; command?: string | null; model?: string | null; timeout?: number | null;
+  writer_detail?: { id: string; record?: string; proofs?: string[] } | null; needs?: string[];
+}

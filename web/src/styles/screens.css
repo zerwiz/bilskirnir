@@ -13,6 +13,9 @@
 /* the window follows the screen that is really there, not the one the browser imagines behind its bars */
 html, body, #root { height: 100%; }
 @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
+/* above a phone's keyboard: --app-h is the smaller of the layout and the visual viewport (lib/viewport.ts) */
+html, body, #root { height: var(--app-h, 100dvh); }
+html, body { overscroll-behavior: none; }
 
 /* the buttons that only exist when a column has been folded away */
 .chat__rooms-btn { display: none; }
@@ -68,7 +71,7 @@ html, body, #root { height: 100%; }
   .chat__header { height: calc(56px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
   .chat__rooms-btn { top: calc(10px + env(safe-area-inset-top)); left: 10px; }
   .chat__header-right { top: calc(10px + env(safe-area-inset-top)); right: 10px; }
-  .chat__pill-anchor { max-width: calc(100% - 112px); }
+  .chat__pill-anchor { max-width: calc(100% - 128px); }
   .chat__pill { padding: 5.5px 11px 5.5px 5.5px; }
   .share-btn { display: none; }
   .transcript { padding: calc(60px + env(safe-area-inset-top)) 10px 12px; }
@@ -82,7 +85,7 @@ html, body, #root { height: 100%; }
 
   /* modals become sheets that fit the screen */
   .modal-root { padding: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); align-items: flex-end; }
-  .modal { width: 100% !important; max-width: 100%; max-height: calc(100dvh - 16px); }
+  .modal { width: 100% !important; max-width: 100%; max-height: calc(var(--app-h, 100dvh) - 16px); }
   .shape-grid__row { flex-wrap: wrap; }
 
   /* the settings pages: the menu goes on top and scrolls sideways, the page takes the rest */
@@ -96,10 +99,29 @@ html, body, #root { height: 100%; }
   .app-settings__heading { display: none; }
   .app-settings__nav > * { flex-shrink: 0; }
   .app-settings__page { padding: 24px 16px calc(48px + env(safe-area-inset-bottom)); }
-  .bot-settings { width: 100%; height: calc(100dvh - 16px); }
+  .bot-settings { width: 100%; height: calc(var(--app-h, 100dvh) - 16px); }
   .bot-settings__body { flex-direction: column; }
   .cfg-nav { flex-direction: row; width: 100%; overflow-x: auto; border-right: 0; border-bottom: 0.5px solid var(--color-border-tertiary); padding: 8px; scrollbar-width: none; }
   .cfg-nav > * { flex-shrink: 0; width: auto; }
+
+  /* the composer on a phone, as Cloudroom's: the text takes the whole first line, the buttons sit under it, each a thumb's
+     width (brief item 1; audit row 1: at 390 px the box was 140 px wide and its words wrapped to three lines) */
+  .composer { flex-wrap: wrap; align-items: center; padding: 0 6px; row-gap: 0; }
+  .composer__left { display: contents; }
+  .composer__input { order: -1; flex: 1 0 100%; padding: 12px 6px 4px; }
+  .composer__plus-anchor { padding: 0 0 4px; }
+  .composer__right { padding: 0 0 4px; margin-left: auto; gap: 4px; }
+  .composer__btn, .composer__cta { width: 44px; height: 44px; }
+  .composer__think { min-height: 44px; padding: 0 10px; font-size: var(--text-sm); }
+
+  /* every tap target a thumb's size (plan 259 §15.15; audit row 6) */
+  .chat__rooms-btn, .chat__details-btn, .app-settings__close { width: 44px; height: 44px; }
+  .chat__pill { min-height: 44px; }
+  .segmented > button { min-height: 44px; padding-left: 12px; padding-right: 12px; }
+  .link-btn--small, .link-btn.plane__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; }
+  .library__search-label { display: flex; align-items: center; min-height: 44px; padding-top: 0; padding-bottom: 0; }
+  .app-settings__back { min-height: 44px; }
+  .app-settings__nav .cfg-nav__item, .cfg-nav .cfg-nav__item { min-height: 44px; width: auto; padding: 0 14px; white-space: nowrap; }
 
   .tasks-view__header { padding: calc(10px + env(safe-area-inset-top)) 12px 10px; height: auto; }
   .tasks-view__inner { padding: 16px 12px calc(40px + env(safe-area-inset-bottom)); }

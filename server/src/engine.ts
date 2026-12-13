@@ -9,20 +9,24 @@ import { cdpUrlFor, screenFor } from './computer.js';
 import { db } from './db.js';
 import { env } from './env.js';
 import { storedTools } from './lib/walls.js';
-import type { EngineInfo, EngineProvider } from './types.js';
+import { piStatus, removePi, stopPi } from './pi-engine.js';
+import { portListening, portOwner, reapGatewaysUnder, type PortOwner } from './engine-port.js';
+import { readCapabilities, readHermesSettings } from './hermes-settings.js';
+import type { EngineInfo, EngineProvider, HermesCapabilities } from './types.js';
 
 /**
  * Every bot is run by a Hermes agent.
  *
- * - The 'primary' engine is a Hermes gateway that already runs on the computer (HERMES_URL, home
- *   HERMES_HOME_PRIMARY). It has its own life: messaging, memory, model. We only talk to its API
- *   server; we never write its config, restart it or stop it.
+ * - The 'primary' engine is the gateway of the Hermes home HERMES_HOME_PRIMARY, at the port that home's .env
+ *   names (env.hermesUrl). One engine: its panel reads that home, and its chat goes to that gateway. When the
+ *   home is the app's own (data/engines/…, as setup.sh seats it) a chosen model is written there and that
+ *   gateway is reloaded; a home outside the app (the machine's ~/.hermes) is never written, restarted or stopped.
  * - A 'managed' engine is a Hermes home of our own under ENGINES_DIR/<botId> with its own
  *   `hermes gateway run`, started here and left running when this server exits. Its home sits
  *   outside ~/.hermes, so Hermes treats it as a separate tenant beside the primary gateway.
  */
 
-export type EngineKind = 'primary' | 'managed';
+export type EngineKind = 'primary' | 'managed' | 'pi';
 export interface Engine { kind: EngineKind; url: string; key: string; home: string }
 
 const botRow = (botId: string) => db.prepare('SELECT * FROM bots WHERE id=?').get(botId) as any;
@@ -67,7 +71,7 @@ export function primaryBotId(): string | null {
 
 export function engineKind(botId: string): EngineKind | null {
   const e = botRow(botId)?.engine;
-  return e === 'primary' || e === 'managed' ? e : null;
+  return e === 'primary' || e === 'managed' || e === 'pi' ? e : null;
 }
 
 const homeFor = (botId: string) => path.join(env.enginesDir, botId);
@@ -81,10 +85,11 @@ function primaryKey(): string {
 
 // ---------- assignment ----------
 
+/** The first port from the hall's base that no bot of this hall has and nothing on this machine listens on. */
 function freePort(): number {
   const used = new Set((db.prepare('SELECT engine_port FROM bots WHERE engine_port IS NOT NULL').all() as any[]).map((r) => r.engine_port as number));
   let p = env.enginePortBase;
-  while (used.has(p)) p++;
+  while (used.has(p) || portListening(p) === true) p++;
   return p;
 }
 
@@ -92,13 +97,43 @@ function freePort(): number {
 export function assignEngine(botId: string): EngineKind {
   const b = botRow(botId);
   if (!b) throw new Error('bot not found');
-  if (b.engine === 'primary' || b.engine === 'managed') return b.engine;
+  if (b.engine === 'primary' || b.engine === 'managed' || b.engine === 'pi') return b.engine;
+  return assignHermes(botId);
+}
+
+/** A Hermes engine for this bot: the machine's own agent if no bot holds it yet, otherwise a gateway of its own. */
+function assignHermes(botId: string): 'primary' | 'managed' {
+  const b = botRow(botId);
+  if (b.engine_port) {
+    db.prepare("UPDATE bots SET engine='managed' WHERE id=?").run(botId);
+    return 'managed';
+  }
   if (!primaryBotId()) {
     db.prepare("UPDATE bots SET engine='primary', engine_port=NULL WHERE id=?").run(botId);
     return 'primary';
   }
   db.prepare("UPDATE bots SET engine='managed', engine_port=? WHERE id=?").run(freePort(), botId);
   return 'managed';
+}
+
+/**
+ * Move a bot to another engine (plan 259 §15.7): 'pi', or back to 'hermes'. Nothing of the other engine is removed:
+ * a Hermes home and its gateway stay where they are, and a pi's session files stay for when it comes back.
+ */
+export async function switchEngine(botId: string, to: 'pi' | 'hermes'): Promise<EngineKind> {
+  const b = botRow(botId);
+  if (!b) throw new Error('bot not found');
+  if (b.kind === 'room') throw new Error('A group chat has no agent of its own.');
+  if (to === 'pi') {
+    if (b.engine !== 'pi') db.prepare("UPDATE bots SET engine='pi' WHERE id=?").run(botId);
+    return 'pi';
+  }
+  if (b.engine === 'primary' || b.engine === 'managed') return b.engine;
+  await stopPi(botId, undefined, 'moved to Hermes');
+  db.prepare('UPDATE bots SET engine=NULL WHERE id=?').run(botId);
+  const kind = assignHermes(botId);
+  if (kind === 'managed') provisionEngine(botId);
+  return kind;
 }
 
 // ---------- a managed bot's Hermes home ----------
@@ -129,6 +164,21 @@ function soul(b: any, existing?: string): string {
   const f = path.join(homeFor(b.id), '.soul-in');
   if (existing !== undefined) { fs.writeFileSync(f, existing); args.push('--existing', f); }
   try { return house(args); } finally { try { fs.rmSync(f); } catch { /* none */ } }
+}
+
+const soulCache = new Map<string, { key: string; text: string }>();
+/** The house soul of a bot, for an engine that takes it as text (pi). Empty when it cannot be rendered. */
+export function houseSoul(botId: string): string {
+  const b = botRow(botId);
+  if (!b) return '';
+  const key = JSON.stringify([b.name, b.label, b.description]);
+  const hit = soulCache.get(botId);
+  if (hit?.key === key) return hit.text;
+  let text = '';
+  try { text = house(['soul', '--name', b.name, '--role', roleOf(b), '--description', b.description ?? '']).trim(); }
+  catch (e: any) { console.warn(`[engine] no soul for ${b.name}: ${String(e?.message ?? e).split('\n')[0]}`); }
+  soulCache.set(botId, { key, text });
+  return text;
 }
 
 /** Rewrite the persona file after a rename or a new description. The primary agent keeps its own. */
@@ -303,9 +353,9 @@ function startedHome(pid: number): string | null {
   } catch { return null; }
 }
 
-async function stopGateway(botId: string) {
+async function stopGateway(botId: string, known?: number) {
   const home = homeFor(botId);
-  const pid = gatewayPid(home);
+  const pid = gatewayPid(home) ?? known;
   if (!pid) return;
   const signal = (sig: NodeJS.Signals) => {
     try { process.kill(-pid, sig); } catch { try { process.kill(pid, sig); } catch { /* gone */ } }
@@ -320,8 +370,36 @@ async function stopGateway(botId: string) {
 }
 
 const starting = new Map<string, Promise<void>>();
-const failures = new Map<string, string>();
+/** Why the last start failed, and when: a failure is retried once it is half a minute old, never held forever. */
+const failures = new Map<string, { msg: string; at: number }>();
+const FAILURE_RETRY_MS = 30_000;
 const keys = new Map<string, string>();
+/** What the hall did on its own for a bot (moved it off a port another program held), shown in its engine panel. */
+const notices = new Map<string, { text: string; at: number }>();
+const NOTICE_MS = 10 * 60_000;
+function noticeFor(botId: string): string | null {
+  const n = notices.get(botId);
+  return n && Date.now() - n.at < NOTICE_MS ? n.text : null;
+}
+
+/** Who listens on a managed bot's port: its own gateway (HERMES_HOME is its engine folder), nobody, or a stranger. */
+function ownerOf(botId: string): PortOwner {
+  const b = botRow(botId);
+  if (!b?.engine_port) return { state: 'free' };
+  return portOwner(b.engine_port, homeFor(botId), [gatewayPid(homeFor(botId))]);
+}
+
+/** Another program holds the bot's port: never talk to it, never stop it; take the next free port and say so. */
+function moveOffPort(botId: string, holder: { pid: number | null }) {
+  const b = botRow(botId);
+  const old = b.engine_port;
+  const port = freePort();
+  db.prepare('UPDATE bots SET engine_port=? WHERE id=?').run(port, botId);
+  optionsCache.delete(botId);
+  const text = `Port ${old} is held by another program${holder.pid ? ` (pid ${holder.pid})` : ''}, so ${b.name} moved to port ${port}.`;
+  notices.set(botId, { text, at: Date.now() });
+  console.warn(`[engine] ${b.name}: ${text}`);
+}
 
 function managedUrl(botId: string): string {
   return `http://127.0.0.1:${botRow(botId).engine_port}`;
@@ -340,7 +418,12 @@ async function startGateway(botId: string): Promise<void> {
   const b = botRow(botId);
   if (!b || b.engine !== 'managed') throw new Error('not a managed engine');
   if (!b.engine_port) db.prepare('UPDATE bots SET engine_port=? WHERE id=?').run(freePort(), botId);
-  const url = managedUrl(botId);
+
+  // plan 421 part 3: the program on the port must be this bot's own gateway. A stranger (another hall's gateway, a test
+  // hall's, anything) is never adopted, never sent a message and never stopped: the bot moves to a free port.
+  let owner = ownerOf(botId);
+  if (owner.state === 'stranger') { moveOffPort(botId, owner); owner = { state: 'free' }; }
+  let url = managedUrl(botId);
 
   // A gateway from an earlier run of this server is still good: use it as it is — but only when it was started with
   // this agent's home as it is named NOW (plan 275, 2026-11-13). One started through the pin (releases/<sha>/…)
@@ -350,10 +433,10 @@ async function startGateway(botId: string): Promise<void> {
   const startedWith = running ? startedHome(running) : null;
   const sameHome = (!startedWith || startedWith === homeFor(botId)) && receiptsCurrent(homeFor(botId));
   if (!sameHome) console.warn(`[engine] ${botId}: its gateway was started with ${startedWith}; restarting it with ${homeFor(botId)}`);
-  if (sameHome && (await healthy(url)) && managedKey(botId) && (await keyAccepted(url, managedKey(botId)))) return;
-  if (await healthy(url)) {
-    if (gatewayPid(homeFor(botId))) await stopGateway(botId);
-    else throw new Error(`Port ${botRow(botId).engine_port} is taken by something else.`);
+  if (sameHome && owner.state !== 'free' && (await healthy(url)) && managedKey(botId) && (await keyAccepted(url, managedKey(botId)))) return;
+  if (owner.state !== 'free' && (await healthy(url))) {
+    if (owner.state === 'mine' || gatewayPid(homeFor(botId))) await stopGateway(botId, owner.state === 'mine' ? owner.pid : undefined);
+    else { moveOffPort(botId, { pid: null }); url = managedUrl(botId); }   // no /proc here, and our key was refused: a stranger
   }
 
   const { home, key, display } = await writeHome(botId);
@@ -390,6 +473,7 @@ async function startGateway(botId: string): Promise<void> {
     await new Promise((r) => setTimeout(r, 1000));
     if (exited) throw new Error(exited);
     if (await healthy(url, 1500)) {
+      if (ownerOf(botId).state === 'stranger') throw new Error(`Port ${botRow(botId).engine_port} was taken by another program while ${b.name} started.`);
       console.log(`[engine] ${b.name}: gateway up on ${url}`);
       return;
     }
@@ -405,7 +489,7 @@ function ensureManaged(botId: string): Promise<void> {
       .then(() => { failures.delete(botId); })
       .catch((e: any) => {
         const msg = String(e?.message ?? e);
-        failures.set(botId, msg);
+        failures.set(botId, { msg, at: Date.now() });
         console.warn(`[engine] ${botId}: ${msg}`);
         throw e;
       })
@@ -416,7 +500,7 @@ function ensureManaged(botId: string): Promise<void> {
 }
 
 /** Where to send this bot's turns. Starts its gateway if it is not running. */
-export async function engineFor(botId: string): Promise<Engine> {
+export async function engineFor(botId: string): Promise<Engine & { kind: 'primary' | 'managed' }> {
   let kind = engineKind(botId);
   if (!kind) {
     const b = botRow(botId);
@@ -424,10 +508,28 @@ export async function engineFor(botId: string): Promise<Engine> {
     if (b.kind === 'room') throw new Error('A group chat has no agent of its own.');
     kind = assignEngine(botId);
   }
+  if (kind === 'pi') throw new Error('This agent runs on pi, not on a Hermes gateway.');
   if (kind === 'primary') return { kind, url: env.hermesUrl, key: primaryKey(), home: env.hermesHome };
+  // plan 421 part 3: only the bot's own gateway is spoken to. A stranger on the port is never sent a message.
+  if (!(await ownGatewayAnswers(botId))) await ensureManaged(botId);
+  return { kind, url: managedUrl(botId), key: managedKey(botId), home: homeFor(botId) };
+}
+
+const keyChecked = new Map<string, number>();
+/** The managed bot's own gateway is up on its port: by /proc where it can be read, else by the gateway taking our key. */
+async function ownGatewayAnswers(botId: string): Promise<boolean> {
   const url = managedUrl(botId);
-  if (!(await healthy(url, 1500)) || !managedKey(botId)) await ensureManaged(botId);
-  return { kind, url, key: managedKey(botId), home: homeFor(botId) };
+  const key = managedKey(botId);
+  if (!key) return false;
+  const owner = ownerOf(botId);
+  if (owner.state === 'free' || owner.state === 'stranger') return false;
+  if (!(await healthy(url, 1500))) return false;
+  if (owner.state === 'mine') return true;
+  const at = keyChecked.get(botId);
+  if (at && Date.now() - at < 30_000) return true;
+  if (!(await keyAccepted(url, key))) return false;
+  keyChecked.set(botId, Date.now());
+  return true;
 }
 
 /** The bot's Hermes home, without starting anything (memory files, sign-in commands). */
@@ -483,10 +585,13 @@ export async function restartEngine(botId: string): Promise<void> {
   provisionEngine(botId);
 }
 
+/** While the primary's gateway reloads, its panel reads "starting", not "not answering". */
+let primaryReloading: Promise<void> | null = null;
+
 /**
  * Reload an agent's gateway so a new model takes effect. A managed engine restarts as always. The primary
  * is reloaded only when its home is the app's own (data/engines/…, as setup.sh seats it): the machine's
- * ~/.hermes serves messaging too and is never touched from here.
+ * ~/.hermes serves messaging too and is never touched from here. It returns once the gateway answers again.
  */
 export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ours'> {
   const kind = engineKind(botId);
@@ -494,6 +599,14 @@ export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ou
   if (kind !== 'primary') return 'not-ours';
   const home = env.hermesHome;
   if (!path.resolve(home).startsWith(path.resolve(env.enginesDir) + path.sep)) return 'not-ours';
+  const run = reloadPrimary(botId, home);
+  primaryReloading = run.then(() => {}, () => {});
+  try { await run; } finally { primaryReloading = null; }
+  return 'restarted';
+}
+
+/** Stop the primary's gateway, start it again from its home, and wait (up to a minute) until it answers. */
+async function reloadPrimary(botId: string, home: string): Promise<void> {
   const pid = gatewayPid(home);
   if (pid) {
     const signal = (sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { try { process.kill(pid, sig); } catch { /* gone */ } } };
@@ -513,13 +626,19 @@ export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ou
     env: { ...process.env, HERMES_HOME: home },
   });
   fs.closeSync(log);
-  child.once('error', (e) => console.warn(`[engine] could not run ${env.hermesBin}: ${e.message}`));
+  let exited = false;
+  child.once('error', (e) => { exited = true; console.warn(`[engine] could not run ${env.hermesBin}: ${e.message}`); });
+  child.once('exit', () => { exited = true; });
   child.unref();
-  return 'restarted';
+  for (let i = 0; i < 60 && !exited; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if (await healthy(env.hermesUrl, 1500)) return;
+  }
 }
 
 /** The bot is gone: stop its gateway and delete its home. The primary agent is left alone. */
 export async function removeEngine(botId: string): Promise<void> {
+  await removePi(botId).catch((e) => console.warn('[pi] remove failed', e?.message ?? e));
   const home = homeFor(botId);
   if (!fs.existsSync(home)) return;
   await starting.get(botId)?.catch(() => {});
@@ -580,22 +699,37 @@ export async function engineInfo(botId: string): Promise<EngineInfo> {
   const b = botRow(botId);
   if (!b) throw new Error('bot not found');
   const kind = engineKind(botId);
-  const base: EngineInfo = { botId, profile: kind === 'primary' ? 'default' : botId, status: 'stopped', error: null, model: b.model ?? null, provider: b.provider ?? null, version: null, providers: [], ownScreen: kind ? ownScreenOn(botId) : false };
+  const home = engineHome(botId);
+  // plan 421 part 4: what the bot's own Hermes config says it runs on, so the panel shows it even while the gateway is down
+  const hermes = home ? readHermesSettings(home) : null;
+  const base: EngineInfo = { botId, engine: kind === 'pi' ? 'pi' : 'hermes', profile: kind === 'primary' ? 'default' : botId, status: 'stopped', error: null, model: b.model ?? hermes?.model ?? null, provider: b.provider ?? hermes?.provider ?? null, version: null, providers: [], ownScreen: kind && kind !== 'pi' ? ownScreenOn(botId) : false, hermes, notice: noticeFor(botId) };
   if (!kind) return { ...base, status: 'error', error: 'This room has no agent behind it.' };
+  if (kind === 'pi') {
+    // pi has no gateway to ask: it is "ready" when its binary runs, and its conversation's process is described as is.
+    const pi = piStatus(botId, b.generation);
+    const v = await piVersion();
+    return { ...base, profile: 'pi', status: v.ok ? 'ready' : 'error', error: v.ok ? null : v.error, version: v.ok ? v.version : null, pi };
+  }
 
   let e: { url: string; key: string };
   if (kind === 'primary') e = { url: env.hermesUrl, key: primaryKey() };
   else {
     if (!b.engine_port) return { ...base, status: 'error', error: 'No port assigned.' };
     e = { url: managedUrl(botId), key: managedKey(botId) };
+    // plan 421 part 3: a stranger on the port is named, never asked; the start moves the bot to a free port
+    const owner = ownerOf(botId);
+    if (owner.state === 'stranger') {
+      if (!starting.has(botId)) provisionEngine(botId);
+      return { ...base, status: 'starting', notice: `Port ${b.engine_port} is held by another program${owner.pid ? ` (pid ${owner.pid})` : ''}; moving ${b.name} to a free port.` };
+    }
   }
 
   const health = await healthy(e.url);
   if (!health) {
-    if (kind === 'primary') return { ...base, status: 'error', error: `The agent at ${env.hermesUrl} is not answering.` };
+    if (kind === 'primary') return primaryReloading ? { ...base, status: 'starting' } : { ...base, status: 'error', error: `The agent at ${env.hermesUrl} is not answering.` };
     if (starting.has(botId)) return { ...base, status: 'starting' };
     const failed = failures.get(botId);
-    if (failed) return { ...base, status: 'error', error: failed };
+    if (failed && Date.now() - failed.at < FAILURE_RETRY_MS) return { ...base, status: 'error', error: failed.msg };
     provisionEngine(botId);
     return { ...base, status: 'starting' };
   }
@@ -606,11 +740,57 @@ export async function engineInfo(botId: string): Promise<EngineInfo> {
     ...base,
     status: 'ready',
     version: typeof health.version === 'string' && health.version !== 'unknown' ? health.version : null,
-    model: b.model ?? data?.model ?? null,
-    provider: b.provider ?? data?.provider ?? null,
+    model: b.model ?? data?.model ?? hermes?.model ?? null,
+    provider: b.provider ?? data?.provider ?? hermes?.provider ?? null,
     providers: toProviders(data),
   };
 }
 
+let piVersionCache: { at: number; v: { ok: true; version: string } | { ok: false; error: string } } | null = null;
+/** `pi --version`, remembered for a minute: whether the pi engine can start at all on this machine. */
+function piVersion(): Promise<{ ok: true; version: string } | { ok: false; error: string }> {
+  if (piVersionCache && Date.now() - piVersionCache.at < 60_000) return Promise.resolve(piVersionCache.v);
+  return new Promise((resolve) => {
+    execFile(env.piBin, ['--version'], { timeout: 15_000 }, (err, out) => {
+      const v = err
+        ? { ok: false as const, error: `pi does not run here (${env.piBin}): ${(err as any).code === 'ENOENT' ? 'not found' : String(err.message).slice(0, 160)}` }
+        : { ok: true as const, version: String(out).trim().split('\n').pop() ?? '' };
+      piVersionCache = { at: Date.now(), v };
+      resolve(v);
+    });
+  });
+}
+
 /** After a sign-in the provider list changes; drop what we remembered. */
 export function forgetEngineOptions(botId: string) { optionsCache.delete(botId); }
+
+/**
+ * What the bot's Hermes can use (plan 421 part 4b): its MCP servers, toolsets and skills, read from its own Hermes home
+ * (the primary's is HERMES_HOME_PRIMARY, ~/.hermes by default), and from its gateway when that is up and its own.
+ */
+export async function engineCapabilities(botId: string): Promise<HermesCapabilities> {
+  const kind = engineKind(botId);
+  const empty: HermesCapabilities = { engine: kind === 'pi' ? 'pi' : kind ? 'hermes' : 'none', found: false, running: false, source: 'config', mcp: [], toolsets: [], skills: [] };
+  const home = engineHome(botId);
+  if (!home || (kind !== 'primary' && kind !== 'managed')) return empty;
+  let live: { url: string; key: string } | null = null;
+  let notice: string | null = null;
+  if (kind === 'managed') {
+    if (await ownGatewayAnswers(botId)) live = { url: managedUrl(botId), key: managedKey(botId) };
+  } else if (await healthy(env.hermesUrl, 1500)) {
+    // the primary is reached at HERMES_URL; its answer counts only when the program there runs from this same home
+    const port = Number(new URL(env.hermesUrl).port || 80);
+    const loop = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(new URL(env.hermesUrl).hostname);
+    const o = loop ? portOwner(port, home, [gatewayPid(home)]) : { state: 'unknown' as const };
+    if (o.state === 'stranger') notice = `The agent answering at port ${port} runs from another Hermes home than these settings; what it can use may differ.`;
+    else live = { url: env.hermesUrl, key: primaryKey() };
+  }
+  return { ...empty, ...(await readCapabilities(home, live)), engine: 'hermes', notice };
+}
+
+/** A test hall stops the gateways it started when it stops; the live hall leaves its own running, as always. */
+export async function stopTestHallGateways(): Promise<void> {
+  if (!env.testHall) return;
+  const gone = await reapGatewaysUnder(env.enginesDir);
+  if (gone.length) console.log(`[engine] test hall: stopped ${gone.length} process(es) under its engines folder`);
+}

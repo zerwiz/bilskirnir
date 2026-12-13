@@ -10,6 +10,7 @@ import { ToolkitLogo } from './ToolkitLogo';
 import { VoiceSettings } from './VoiceSettings';
 import { ComputerScreen, type ScreenMode } from './ComputerViewer';
 import { EngineSettings } from './EngineSettings';
+import { EngineCapabilities } from './EngineCapabilities';
 import { MembersCard } from './MembersCard';
 import { useConfigUI } from '../configStore';
 import { Glyph } from './config/glyphs';
@@ -56,13 +57,17 @@ export function DetailsPanel() {
   const set = useStore((s) => s.set);
   const tab = useStore((s) => s.detailsTab);
   const setTab = (t: typeof tab) => set({ detailsTab: t });
+  const [slackSaid, setSlackSaid] = useState<string | null>(null);
   const [hideSuggested, setHideSuggested] = useState(() => { try { return localStorage.getItem('grokbot.hideSuggested') === '1'; } catch { return false; } });
   if (!bot) return null;
 
   const openComputer = (mode: ScreenMode) => set({ viewerOpen: true, viewerMode: mode, viewerHint: null });
+  // a tap that fails says why, never only closes its window (brief item 4): Slack comes through Composio, which needs its key
   const addSlack = async () => {
+    setSlackSaid(null);
     const popup = openPopup('about:blank');
-    try { const { redirectUrl } = await api.connect('slack'); if (popup) popup.location.href = redirectUrl; } catch { popup?.close(); }
+    try { const { redirectUrl } = await api.connect('slack'); if (popup) popup.location.href = redirectUrl; else setSlackSaid('The browser blocked the sign-in window. Allow pop-ups for this hall and tap again.'); }
+    catch (e) { popup?.close(); setSlackSaid(`Slack could not be connected: ${(e as Error).message}. Slack comes through Composio; the Doors page says whether its key is set.`); }
   };
 
   return (
@@ -138,6 +143,7 @@ export function DetailsPanel() {
                     <span className="panel-row__title" style={{ flex: 1 }}>Add to Slack</span>
                     <Icon name="chev_right" size={12} opacity={0.56} />
                   </button>
+                  {slackSaid && <div className="panel-empty" role="alert">{slackSaid}</div>}
                 </div>
               </section>
             )}
@@ -146,6 +152,10 @@ export function DetailsPanel() {
                 <section>
                   <div className="section-label">The engine</div>
                   <EngineSettings bot={bot} />
+                </section>
+                <section>
+                  <div className="section-label">What it can use</div>
+                  <EngineCapabilities bot={bot} />
                 </section>
                 <section>
                   <div className="section-label">The voice</div>

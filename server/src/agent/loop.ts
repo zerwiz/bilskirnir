@@ -8,10 +8,12 @@ import type { ActivityKind, MessageBody, ToolCallBody } from '../types.js';
 import { toolkitInfo } from '../composio.js';
 import { screenForWork } from '../computer.js';
 import { engineFor, engineHome } from '../engine.js';
+import { readHermesSettings } from '../hermes-settings.js';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import Database from 'better-sqlite3';
 import { instructionsFor } from './prompt.js';
+import { piTurn } from './pi-turn.js';
 import { activityFor, appToolName, humanizeSlug, policyFor } from './tools.js';
 
 /**
@@ -449,8 +451,12 @@ async function runTurn(botId: string, trigger: Trigger) {
   try {
     // The screen first: the engine's browser and computer tools point at it.
     await screenForWork(userId, botId).catch((e) => console.warn(`[computer] screen not ready for ${botId}: ${e?.message ?? e}`));
-    const engine = await engineFor(botId);
+    const hermesEngine = bot.engine === 'pi' ? null : await engineFor(botId);
     if (ctrl.signal.aborted) throw new Error('interrupted');
+    // plan 421 part 4: a model chosen in the hall is written into the bot's Hermes config with its address, and the
+    // config is the truth. A provider name is sent with a turn only when that config names no address of its own:
+    // Hermes refused a catalog name it does not know ("Unknown provider 'llama-swap'").
+    const turnProvider = hermesEngine && bot.provider && !readHermesSettings(hermesEngine.home).baseUrl ? bot.provider : null;
 
     let input = triggerText(trigger);
     if (bot.handback_at) {
@@ -501,14 +507,36 @@ async function runTurn(botId: string, trigger: Trigger) {
       if (!getLive(botId).awaiting) setLive(botId, { activity: { kind: 'thinking', since: now() } });
     };
 
-    if (process.env.BILSKIRNIR_TURN_ROAD === 'responses') {
+    if (bot.engine === 'pi') {
+      await piTurn({ botId, userId, bot, input, ctrl, turn,
+        onText: (piece) => {
+          if (turn.silent) return;
+          const t = text ? piece : piece.trimStart();
+          if (!t) return;
+          text += t;
+          wroteText = true;
+          if (msgSeq === null) setLive(botId, { activity: { kind: 'working', since: now() } });
+          if (msgSeq === null || Date.now() - lastFlush > 120) flush(true);
+        },
+        onReasoning: (piece) => {
+          reasoning = (reasoning + piece).slice(-4000);
+          caption(captionFrom(reasoning));
+          if (getLive(botId).activity?.kind !== 'thinking' && !getLive(botId).awaiting && msgSeq === null) setLive(botId, { activity: { kind: 'thinking', since: now() } });
+        },
+        endMessage: (full) => { if (msgSeq !== null) closeMessage(); else if (full.trim() && !turn.silent) say(full); },
+        wroteText: () => wroteText,
+        caption: (c) => caption(c, true),
+        startTool, endTool,
+      });
+    } else if (process.env.BILSKIRNIR_TURN_ROAD === 'responses') {
+      const engine = hermesEngine!;
       const res = await fetch(`${engine.url}/v1/responses`, {
         method: 'POST',
         signal: ctrl.signal,
         headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...(engine.key ? { authorization: `Bearer ${engine.key}` } : {}) },
         body: JSON.stringify({
           model: bot.model || 'hermes-agent',
-          ...(bot.provider ? { provider: bot.provider } : {}),
+          ...(turnProvider ? { provider: turnProvider } : {}),
           input,
           instructions: await instructionsFor(userId, botId),
           // One engine-side thread per conversation; "New chat" bumps the generation and starts another.
@@ -620,6 +648,7 @@ async function runTurn(botId: string, trigger: Trigger) {
         }
       }
     } else {
+      const engine = hermesEngine!;
       const auth: Record<string, string> = engine.key ? { authorization: `Bearer ${engine.key}` } : {};
       const sessionId = hermesSessionFor(botId, bot.generation);
       await resolveLostRun(engine, botId, bot.generation).catch(() => false);
@@ -628,7 +657,7 @@ async function runTurn(botId: string, trigger: Trigger) {
         method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json', ...auth },
         body: JSON.stringify({
           input, instructions, session_id: sessionId,
-          ...(bot.model ? { model: bot.model } : {}), ...(bot.provider ? { provider: bot.provider } : {}),
+          ...(bot.model ? { model: bot.model } : {}), ...(turnProvider ? { provider: turnProvider } : {}),
           // Hermes reads the effort NESTED (model_options.reasoning.effort); a flat reasoning_effort was ignored, and a
           // bare run on deepseek-v4.1-flash spent 45,421 tokens reasoning over "reply: noted" (2026-11-13)
           model_options: { reasoning: reasoningFor(botId, bot.generation, bot.effort) },
