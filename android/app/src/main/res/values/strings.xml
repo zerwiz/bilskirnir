@@ -3,6 +3,14 @@
     <string name="app_name">Bilskirnir</string>
     <string name="menu_reload">Reload</string>
     <string name="menu_signin">Sign in with a password</string>
+    <string name="menu_address">Change hall address</string>
+    <string name="address_title">Your hall\'s address</string>
+    <string name="hint_hall">Hall address, e.g. bilskirnir.example.com</string>
+    <string name="hint_signin">Password sign-in page (optional)</string>
+    <string name="address_open">Open the hall</string>
+    <string name="address_cancel">Not now</string>
+    <string name="address_bad">Type an https address</string>
+    <string name="no_address">No hall address yet.\n\nTap here to type it.</string>
     <string name="menu_browser">Open in browser</string>
     <string name="menu_about">About</string>
     <string name="out_of_reach">Bilskirnir is out of reach right now.\n\nTap here to try again.</string>

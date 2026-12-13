@@ -103,9 +103,9 @@ function GeneralSection() {
   );
 }
 
-// The phone app (android/): every release carries the same asset name, so this link is always the newest build.
-const ANDROID_APK = 'https://github.com/zerwiz/bilskirnir/releases/latest/download/bilskirnir-android.apk';
-const ANDROID_LATEST = 'https://api.github.com/repos/zerwiz/bilskirnir/releases/latest';
+// The phone app (android/): this hall serves it itself, behind the sign-in (server/src/lib/android-app.ts).
+const ANDROID_APK = '/api/android/apk';
+const ANDROID_LATEST = '/api/android/latest';
 
 /** The Android shell names its own version through `window.BilskirnirAndroid`; a browser has none. */
 function installedAndroidVersion(): string | null {
@@ -114,14 +114,17 @@ function installedAndroidVersion(): string | null {
 }
 
 function AndroidAppEntry() {
-  const [latest, setLatest] = useState<string | null>(null);
+  // undefined: not asked yet (or the question failed); null: this hall serves no app.
+  const [latest, setLatest] = useState<string | null | undefined>(undefined);
   const installed = installedAndroidVersion();
   useEffect(() => {
     fetch(ANDROID_LATEST).then((r) => (r.ok ? r.json() : null))
-      .then((r: { tag_name?: string } | null) => { if (r?.tag_name) setLatest(r.tag_name.replace(/^android-/, '')); })
+      .then((r: { version?: string | null } | null) => { if (r) setLatest(r.version ?? null); })
       .catch(() => {});
   }, []);
-  const sub = [latest ? `Newest: ${latest}` : 'The newest build', installed ? `this app: ${installed}` : null].filter(Boolean).join(' · ');
+  const none = latest === null;
+  const sub = [none ? 'This hall serves no app yet' : latest ? `Newest: ${latest}` : 'The newest build', installed ? `this app: ${installed}` : null].filter(Boolean).join(' · ');
+  const hint = none ? 'Whoever runs the hall adds it (android/README.md).' : installed ? 'It downloads in your browser and installs over this one.' : 'Open the link on the phone, sign in, and allow your browser to install it.';
   return (
     <section className="cfg-section">
       <div className="cfg-section__label">Android</div>
@@ -129,9 +132,9 @@ function AndroidAppEntry() {
         <div className="cfg-row">
           <div className="cfg-row__text">
             <div className="cfg-row__title">Get the Android app</div>
-            <div className="cfg-row__sub">{sub}. {installed ? 'It downloads in your browser and installs over this one.' : 'Open the link on the phone and allow your browser to install it.'}</div>
+            <div className="cfg-row__sub">{sub}. {hint}</div>
           </div>
-          <button type="button" className="cfg-btn cfg-btn--primary" onClick={() => window.open(ANDROID_APK, '_blank', 'noopener')}>{installed && latest && installed !== latest ? 'Update the app' : 'Download the app'}</button>
+          <button type="button" className="cfg-btn cfg-btn--primary" disabled={none} onClick={() => window.open(ANDROID_APK, '_blank', 'noopener')}>{installed && latest && installed !== latest ? 'Update the app' : 'Download the app'}</button>
         </div>
       </div>
     </section>

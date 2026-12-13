@@ -1,5 +1,7 @@
+import { Readable } from 'node:stream';
+import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { db, now } from './db.js';
 import { env } from './env.js';
@@ -14,6 +16,7 @@ import { deleteMemory, listMemories, memoryBot } from './engine-memory.js';
 import { machine, machineId } from './machine.js';
 import { catalog, connectedToolkits, deleteConnection, disconnect, googleLoginReady, googleProfile, refuseGoogleLogin, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
 import { hallIdentity, isHallOperator } from './lib/hall-login.js';
+import { APK_NAME, androidApk } from './lib/android-app.js';
 import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
@@ -71,9 +74,12 @@ function findOrCreateUser(email: string, name?: string, preferId?: string) {
 
 // ---------- auth ----------
 
-api.get('/auth/me', (c) => {
+/**
+ * Who is asking: the session cookie, or the person the hall's proxy has just proved (lib/hall-login.ts), who is
+ * given a session here.
+ */
+function seatFromRequest(c: Context<AuthVars>) {
   let user = userFromCookieHeader(c.req.header('cookie'));
-  const local = isDirectLocal((h) => c.req.header(h));
   // One login: a person the hall's proxy has already proved is signed in here as that person (lib/hall-login.ts).
   // The operator — named by HALL_OPERATOR (hall logins and/or addresses) or by LOCAL_OPERATOR's own address — is
   // always the LOCAL_OPERATOR user, with their agents and conversations, never a new one. The hall is the authority,
@@ -96,6 +102,12 @@ api.get('/auth/me', (c) => {
       hallRefused = e instanceof UserError ? e.message : 'The hall’s sign-in could not be taken here.';
     }
   }
+  return { user, hall, hallRefused };
+}
+
+api.get('/auth/me', (c) => {
+  let { user, hall, hallRefused } = seatFromRequest(c);
+  const local = isDirectLocal((h) => c.req.header(h));
   // Local mode (Ymir): the app runs on the operator's own machine, on loopback, so there is no sign-in —
   // the first request is seated as the operator and given a session.
   // Only at the machine itself (lib/local.ts): a proxy reaches the same loopback port, and its callers sign in.
@@ -194,11 +206,28 @@ api.get('/auth/link/:token', (c) => {
 
 api.post('/auth/logout', (c) => { destroySession(c); return c.json({ ok: true }); });
 
+// The phone app's download. A phone browser opens this address directly, often with no session here yet, so the
+// person the hall has just signed in is seated first; anyone else is refused.
+api.get('/android/apk', (c) => {
+  if (!seatFromRequest(c).user) return c.text('Sign in to the hall in this browser first, then open this link again.', 401);
+  const apk = androidApk();
+  if (!apk) return c.text('This hall serves no Android app yet.', 404);
+  return c.body(Readable.toWeb(fs.createReadStream(apk.file)) as ReadableStream, 200, {
+    'Content-Type': 'application/vnd.android.package-archive',
+    'Content-Disposition': `attachment; filename="${APK_NAME}"`,
+    'Content-Length': String(apk.size),
+    'Cache-Control': 'private, no-store',
+  });
+});
+
 // everything below requires a session
 api.use('/*', async (c, next) => {
   if (c.req.path.startsWith('/api/auth/') || c.req.path.startsWith('/api/apps/callback') || c.req.path === '/api/health') return next();
   return requireUser(c, next);
 });
+
+/** The version of the app this hall serves, or null when it serves none. */
+api.get('/android/latest', (c) => c.json({ version: androidApk()?.version ?? null }));
 
 // ---------- events (SSE) ----------
 

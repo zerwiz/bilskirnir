@@ -52,20 +52,13 @@ export JAVA_HOME="$(mise where java@temurin-21.0.13.1+2.0.LTS)" ANDROID_HOME="$H
 
 The artifact is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-### The two files this build needs from outside the repository
+### The hall's address, and the one file the build takes from outside
 
-This is a public repository, so it carries no real address and no key (RULES/04). Both arrive from
-files the operator owns, and `-P<name>=<value>` on the command line overrides either:
+No hall address is built into the app. On first run the app asks for it (a bare host name is enough;
+only https is taken), and for the password sign-in page if the hall has one. The menu's *Change hall
+address* asks again. So an APK carries no real host, and any hall can use the same build (RULES/04).
 
-`~/.config/bilskirnir/android.properties` (mode 0600)
-
-```properties
-bilskirnirUrl=https://bilskirnir.your-host.example/
-hallLoginUrl=https://hall.your-host.example/login?rd=https%3A%2F%2Fbilskirnir.your-host.example%2F
-```
-
-`hallLoginUrl` is optional: it is the password road (below), and the `rd=` part brings the person
-back to Bilskirnir after the hall has signed them in.
+The signing key is named by a file the operator owns, because a public repository carries no key:
 
 `~/.config/bilskirnir/android-signing.properties` (mode 0600; in the house it is a symlink to the
 key's own folder in the private home, so there is one copy of the password)
@@ -81,8 +74,6 @@ keyPassword=…
 build falls back to the Android debug key: that APK installs, but the next build signed with another
 key will not install *over* it. The house key is what lets a rebuild replace the app the phone has.
 
-A build with no `bilskirnirUrl` fails and says so: an APK that opens nothing is not a smaller failure.
-
 ## The sign-in
 
 The hall keeps one session cookie for its whole domain, sliding. The WebView keeps that cookie and
@@ -95,7 +86,8 @@ Two roads lead in, and the app lets both exist:
    therefore presents the same engine without it (`CHROME_LIKE_UA`, on by default, switchable with
    `-PchromeLikeUserAgent=false`). This is a compatibility shim, not a claim to be Chrome.
 2. **A password, at the hall's sign-in page**, reached from the menu (*Sign in with a password*)
-   when the build was given `hallLoginUrl`. It needs no identity provider and no shim.
+   when its page was typed beside the hall address (`…/login`; the app adds the
+   way back, `rd=`). It needs no identity provider and no shim.
 
 If the microphone is refused for good (Android stops asking after two refusals), the app says so and
 opens its own settings page, because that is the only road left.
@@ -111,25 +103,30 @@ in the app.
 
 ## Publishing a build, and where the phone finds it
 
-Every release carries the APK under **one asset name, `bilskirnir-android.apk`**, tagged
-`android-<version>`. The hall's *Settings → General → Get the Android app* links to
-`https://github.com/zerwiz/bilskirnir/releases/latest/download/bilskirnir-android.apk`, so the link is
-always the newest build without a change to the page. Raise `versionCode` and `versionName` in
-`app/build.gradle.kts` for each release, and sign with the house key so it installs over the last one:
+The hall serves the APK itself, behind its sign-in. Do not attach it to a public release. Raise
+`versionCode` and `versionName` in `app/build.gradle.kts`, sign with the house key so it installs over
+the last one, and copy two files into the `android/` folder beside the hall's database (in the house,
+`$YMIR_HOME/bilskirnir/data/android/`; `BILSKIRNIR_ANDROID_DIR` names another):
 
 ```sh
-cp app/build/outputs/apk/debug/app-debug.apk /tmp/bilskirnir-android.apk
-gh release create android-0.1.1 /tmp/bilskirnir-android.apk --repo zerwiz/bilskirnir --title "Bilskirnir for Android 0.1.1"
+dest="$YMIR_HOME/bilskirnir/data/android"
+mkdir -p "$dest"
+cp app/build/outputs/apk/debug/app-debug.apk "$dest/bilskirnir-android.apk"
+echo 0.2.0 > "$dest/version"
 ```
+
+*Settings → General → Get the Android app* then offers `/api/android/apk` and shows that version
+(`/api/android/latest`). Both answer only to a signed-in person. With no file, the entry says the hall
+serves no app yet.
 
 **The version bridge.** The shell gives the page one object, `window.BilskirnirAndroid`, with one
 method, `version()`, which answers the app's `versionName`. The settings entry shows it beside the
-newest release ("this app: 0.1.0") and says *Update the app* when they differ. The bridge reads and
+build the hall serves ("this app: 0.2.0") and says *Update the app* when they differ. The bridge reads and
 changes nothing on the phone.
 
 ## What the shell does not do
 
-- It stores nothing of its own: no log, no cache of the conversation, no copy of the voice.
+- It keeps only the address you typed and the hall's sign-in: no log, no cache of the conversation, no copy of the voice.
 - It never grants the camera or the screen to a page. Those requests are denied until plan 420's
   later phases build the consent they need.
 - It never loads plain http.
@@ -141,3 +138,7 @@ changes nothing on the phone.
   shell (`zerwiz/rodd`, `android/`, phase 1) for Bilskirnir — its address, its id
   `org.zerwiz.bilskirnir`, its thorn icon, the hall sign-in and the microphone kept, and new tabs
   handed to the phone's browser.
+- **2026-12-13** — an Eindri (PR #44 rework), after the judge's review: the hall address is typed on
+  first run instead of built in (was: `bilskirnirUrl` and `hallLoginUrl` from
+  `~/.config/bilskirnir/android.properties`), and the APK is served by the hall behind its sign-in
+  (was: a public GitHub release, `gh release create android-<version>`).

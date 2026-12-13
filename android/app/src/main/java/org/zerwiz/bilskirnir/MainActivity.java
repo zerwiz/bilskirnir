@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
@@ -14,6 +15,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Message;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -26,6 +28,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -37,9 +41,9 @@ import android.widget.TextView;
  * <p>What this shell must not do, and therefore does not:
  *
  * <ul>
- *   <li>It keeps nothing of its own. There is no store, no log, no upload. The only thing that
- *       survives a close is the hall's own sign-in cookie, which the WebView keeps because the
- *       person signed in once and should not have to sign in again.
+ *   <li>It keeps no record of its own: no log, no upload. What survives a close is the hall address
+ *       the person typed on first run (never built into the app) and the hall's own sign-in cookie,
+ *       which the WebView keeps so the person does not sign in again.
  *   <li>It never asks for a permission before the page asks for it: the microphone is requested at
  *       the moment Bilskirnir's own interface wants to listen, so the prompt arrives with a reason.
  *   <li>It loads nothing but https, and it opens no second window: a new tab goes to the browser.
@@ -60,6 +64,11 @@ public class MainActivity extends Activity {
     private TextView note;
     private PermissionRequest heldMicAsk;
 
+    /** The two addresses the person typed; empty until first run is done. */
+    private static final String HALL = "hall";
+    private static final String SIGN_IN = "signIn";
+    private SharedPreferences addresses;
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle state) {
@@ -69,6 +78,7 @@ public class MainActivity extends Activity {
         web = findViewById(R.id.web);
         progress = findViewById(R.id.progress);
         note = findViewById(R.id.note);
+        addresses = getSharedPreferences("hall", MODE_PRIVATE);
 
         configure(web.getSettings());
 
@@ -92,7 +102,9 @@ public class MainActivity extends Activity {
 
         note.setOnClickListener(v -> load());
 
-        if (state != null && web.restoreState(state) != null) {
+        if (hall().isEmpty()) {
+            askAddress();
+        } else if (state != null && web.restoreState(state) != null) {
             // The window was recreated, not opened: leave it where the person had it.
         } else {
             load();
@@ -128,9 +140,80 @@ public class MainActivity extends Activity {
     }
 
     private void load() {
+        if (hall().isEmpty()) {
+            askAddress();
+            return;
+        }
         note.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
-        web.loadUrl(BuildConfig.BILSKIRNIR_URL);
+        web.loadUrl(hall());
+    }
+
+    // ---- the hall's address ----------------------------------------------------------------
+
+    private String hall() {
+        return addresses.getString(HALL, "");
+    }
+
+    private String signInPage() {
+        return addresses.getString(SIGN_IN, "");
+    }
+
+    private EditText addressField(int hint, String value) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setText(value);
+        field.setSingleLine(true);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        return field;
+    }
+
+    /** Asked on first run, and again from the menu. Closed without an answer, the window says how to return. */
+    private void askAddress() {
+        EditText hallField = addressField(R.string.hint_hall, hall());
+        EditText signInField = addressField(R.string.hint_signin, signInPage());
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        form.setPadding(pad, pad / 2, pad, 0);
+        form.addView(hallField);
+        form.addView(signInField);
+
+        AlertDialog ask = new AlertDialog.Builder(this)
+            .setTitle(R.string.address_title)
+            .setView(form)
+            .setPositiveButton(R.string.address_open, null)
+            .setNegativeButton(R.string.address_cancel, null)
+            .create();
+        ask.setOnDismissListener(d -> {
+            if (hall().isEmpty()) {
+                note.setText(R.string.no_address);
+                note.setVisibility(View.VISIBLE);
+                web.setVisibility(View.GONE);
+            }
+        });
+        ask.show();
+        // Set after show(), so a mistyped address keeps the dialog open instead of closing it.
+        ask.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String hall = HallAddress.clean(hallField.getText().toString());
+            if (hall == null) {
+                hallField.setError(getString(R.string.address_bad));
+                return;
+            }
+            String typed = signInField.getText().toString().trim();
+            String page = typed.isEmpty() ? "" : HallAddress.clean(typed);
+            if (page == null) {
+                signInField.setError(getString(R.string.address_bad));
+                return;
+            }
+            addresses.edit()
+                .putString(HALL, hall)
+                .putString(SIGN_IN, page.isEmpty() ? "" : HallAddress.signInPage(page, hall))
+                .apply();
+            invalidateOptionsMenu();
+            ask.dismiss();
+            load();
+        });
     }
 
     // ---- the window ------------------------------------------------------------------------
@@ -297,8 +380,8 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
-        // The password road exists only where the build was told where it is.
-        menu.findItem(R.id.action_signin).setVisible(!BuildConfig.HALL_LOGIN_URL.isEmpty());
+        // The password road exists only where the person typed its page.
+        menu.findItem(R.id.action_signin).setVisible(!signInPage().isEmpty());
         return true;
     }
 
@@ -313,21 +396,27 @@ public class MainActivity extends Activity {
             // The hall's own password road, in this window, so the cookie it sets is the one the
             // page will be answered with. A Google sign-in begun here is what the marker above is
             // for; this is the road that needs no identity provider at all.
-            web.loadUrl(BuildConfig.HALL_LOGIN_URL);
+            note.setVisibility(View.GONE);
+            web.setVisibility(View.VISIBLE);
+            web.loadUrl(signInPage());
+            return true;
+        }
+        if (id == R.id.action_address) {
+            askAddress();
             return true;
         }
         if (id == R.id.action_browser) {
-            String url = web.getUrl() == null ? BuildConfig.BILSKIRNIR_URL : web.getUrl();
+            String url = web.getUrl() == null ? hall() : web.getUrl();
             return handToSystem(Uri.parse(url));
         }
         if (id == R.id.action_about) {
             new AlertDialog.Builder(this)
                 .setTitle(R.string.app_name)
                 .setMessage("Bilskirnir " + BuildConfig.VERSION_NAME + ", the hall on this phone.\n\n"
-                          + "It opens " + BuildConfig.BILSKIRNIR_URL + " and adds one thing a page "
+                          + "It opens " + (hall().isEmpty() ? "the hall whose address you type" : hall()) + " and adds one thing a page "
                           + "cannot have: permission to use the microphone.\n\n"
-                          + "It stores nothing of its own, and keeps no copy of your voice, your "
-                          + "screen or your conversations.")
+                          + "It keeps the address you typed and the hall's sign-in, and no copy of your "
+                          + "voice, your screen or your conversations.")
                 .setPositiveButton("Close", null)
                 .show();
             return true;
