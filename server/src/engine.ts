@@ -17,9 +17,10 @@ import type { EngineInfo, EngineProvider, HermesCapabilities } from './types.js'
 /**
  * Every bot is run by a Hermes agent.
  *
- * - The 'primary' engine is a Hermes gateway that already runs on the computer (HERMES_URL, home
- *   HERMES_HOME_PRIMARY). It has its own life: messaging, memory, model. We only talk to its API
- *   server; we never write its config, restart it or stop it.
+ * - The 'primary' engine is the gateway of the Hermes home HERMES_HOME_PRIMARY, at the port that home's .env
+ *   names (env.hermesUrl). One engine: its panel reads that home, and its chat goes to that gateway. When the
+ *   home is the app's own (data/engines/…, as setup.sh seats it) a chosen model is written there and that
+ *   gateway is reloaded; a home outside the app (the machine's ~/.hermes) is never written, restarted or stopped.
  * - A 'managed' engine is a Hermes home of our own under ENGINES_DIR/<botId> with its own
  *   `hermes gateway run`, started here and left running when this server exits. Its home sits
  *   outside ~/.hermes, so Hermes treats it as a separate tenant beside the primary gateway.
@@ -584,10 +585,13 @@ export async function restartEngine(botId: string): Promise<void> {
   provisionEngine(botId);
 }
 
+/** While the primary's gateway reloads, its panel reads "starting", not "not answering". */
+let primaryReloading: Promise<void> | null = null;
+
 /**
  * Reload an agent's gateway so a new model takes effect. A managed engine restarts as always. The primary
  * is reloaded only when its home is the app's own (data/engines/…, as setup.sh seats it): the machine's
- * ~/.hermes serves messaging too and is never touched from here.
+ * ~/.hermes serves messaging too and is never touched from here. It returns once the gateway answers again.
  */
 export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ours'> {
   const kind = engineKind(botId);
@@ -595,6 +599,14 @@ export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ou
   if (kind !== 'primary') return 'not-ours';
   const home = env.hermesHome;
   if (!path.resolve(home).startsWith(path.resolve(env.enginesDir) + path.sep)) return 'not-ours';
+  const run = reloadPrimary(botId, home);
+  primaryReloading = run.then(() => {}, () => {});
+  try { await run; } finally { primaryReloading = null; }
+  return 'restarted';
+}
+
+/** Stop the primary's gateway, start it again from its home, and wait (up to a minute) until it answers. */
+async function reloadPrimary(botId: string, home: string): Promise<void> {
   const pid = gatewayPid(home);
   if (pid) {
     const signal = (sig: NodeJS.Signals) => { try { process.kill(-pid, sig); } catch { try { process.kill(pid, sig); } catch { /* gone */ } } };
@@ -614,9 +626,14 @@ export async function reloadEngine(botId: string): Promise<'restarted' | 'not-ou
     env: { ...process.env, HERMES_HOME: home },
   });
   fs.closeSync(log);
-  child.once('error', (e) => console.warn(`[engine] could not run ${env.hermesBin}: ${e.message}`));
+  let exited = false;
+  child.once('error', (e) => { exited = true; console.warn(`[engine] could not run ${env.hermesBin}: ${e.message}`); });
+  child.once('exit', () => { exited = true; });
   child.unref();
-  return 'restarted';
+  for (let i = 0; i < 60 && !exited; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if (await healthy(env.hermesUrl, 1500)) return;
+  }
 }
 
 /** The bot is gone: stop its gateway and delete its home. The primary agent is left alone. */
@@ -709,7 +726,7 @@ export async function engineInfo(botId: string): Promise<EngineInfo> {
 
   const health = await healthy(e.url);
   if (!health) {
-    if (kind === 'primary') return { ...base, status: 'error', error: `The agent at ${env.hermesUrl} is not answering.` };
+    if (kind === 'primary') return primaryReloading ? { ...base, status: 'starting' } : { ...base, status: 'error', error: `The agent at ${env.hermesUrl} is not answering.` };
     if (starting.has(botId)) return { ...base, status: 'starting' };
     const failed = failures.get(botId);
     if (failed && Date.now() - failed.at < FAILURE_RETRY_MS) return { ...base, status: 'error', error: failed.msg };
