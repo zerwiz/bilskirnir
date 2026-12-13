@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nothing of Bilskirnir's leaves the phone by backup or by a device transfer.
+
+  The only thing this app stores is the hall's own sign-in cookie (and the page's own storage),
+  which belong to the person and to the hall, not to a Google account's backup. Voice, screen and
+  conversations are never stored by the shell; plan 420's later phases must keep that true.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="sharedpref" />
+        <exclude domain="database" />
+        <exclude domain="file" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="sharedpref" />
+        <exclude domain="database" />
+        <exclude domain="file" />
+    </device-transfer>
+</data-extraction-rules>

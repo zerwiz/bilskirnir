@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The house cloth Bilskirnir's own icon wears (electron/icons, the thorn): stone, bone and bronze. -->
+<resources>
+    <color name="stone">#0e0c09</color>
+    <color name="stone_elev">#151209</color>
+    <color name="bone">#cfc3a9</color>
+    <color name="bone_dim">#8b8270</color>
+    <color name="bronze">#c9973f</color>
+</resources>
