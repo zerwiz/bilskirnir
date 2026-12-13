@@ -2,8 +2,16 @@
 //
 //   node tests/fleet-board-screens.mjs [url] [out-dir]
 //
-// Run against a hall whose Ymir doors read an invented fleet: YMIR_ROOM_FIXTURE (each machine's measurement),
-// TELL_ALL_PANES_FIXTURE (each machine's herdr panes) and a throwaway YMIR_HOME with a fleet registry and claims.
+// Run against a test hall that reads the invented fleet of tests/fleet-board-fixture.mjs through Ymir's fleet doors.
+// From the repository root, after `npm ci` and `npm run build -w web`, with YMIR_DOORS naming a Ymir checkout or
+// release that has bin/fleet/room.sh and tell-all.sh (zerwiz/ymir plan 419):
+//
+//   npm i --no-save playwright
+//   node tests/fleet-board-fixture.mjs /tmp/fleet-proof
+//   (cd server && . /tmp/fleet-proof/hall.env && PORT=8799 YMIR_RUNTIME_DIR="$YMIR_DOORS" node --import tsx src/index.ts) &
+//   node tests/fleet-board-screens.mjs http://127.0.0.1:8799 /tmp/fleet-proof/out
+//   kill %1
+//
 // For each width it opens the board from its own address (#fleet), sees every machine with its verdict, sees a
 // holding machine's reasons and a silent machine named, sees the work with its progress, asks one machine's agents
 // to pause and sees the preview (who it reaches, who it does not) — and CANCELS: this proof never sends a line.
@@ -56,6 +64,14 @@ for (const s of sizes) {
   const shot = async (name, full = false) => { await page.waitForTimeout(300); await page.screenshot({ path: join(out, `fleet-${name}-${s.name}.png`), fullPage: full }); };
 
   await page.goto(`${url}/#fleet`, { waitUntil: 'networkidle' });
+  // a hall with no board to show says why at once, not as a 30 s wait for a card that never comes
+  const board = await page.request.get(`${url}/api/fleet-board`);
+  if (!board.ok()) {
+    const why = (await board.json().catch(() => ({}))).error ?? board.statusText();
+    console.error(`fleet-board-screens: the board answered ${board.status()}: ${why}\nPoint the hall's YMIR_RUNTIME_DIR at a Ymir that has bin/fleet/room.sh and tell-all.sh (see this file's header).`);
+    await browser.close();
+    process.exit(2);
+  }
   await page.locator('.fleet-machine').first().waitFor({ timeout: 30_000 });
   check(await page.locator('.fleet-view__title').innerText() === 'Fleet board', `${s.name}: #fleet opens the Fleet board`);
   const machines = await page.locator('.fleet-machine').count();
