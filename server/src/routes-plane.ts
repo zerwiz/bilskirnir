@@ -4,9 +4,10 @@ import { norm, viewerFor, type Viewer } from './library.js';
 import { planeGet, planePost } from './plane.js';
 
 /**
- * /api/plane: the rooms and threads of the plane (plan 259 §15.10), read through track B's contract, read-only. A room
- * or thread with no place is a house room, the operator's alone; anyone else sees only those of their own places
- * (Gimlé's access list in the home). The plane does not filter; this does.
+ * /api/plane: the rooms and threads of the plane (plan 259 §15.10), through track B's contract: they are read, and the
+ * plane's own verbs on them (and a message to a thread) are passed on to it. A room or thread with no place is a house
+ * room, the operator's alone; anyone else sees, and acts on, only those of their own places (Gimlé's access list in the
+ * home). The plane does not filter; this does.
  */
 export const planeApi = new Hono<AuthVars>();
 planeApi.use('*', requireUser);

@@ -107,9 +107,10 @@ behave like Cloudroom's threads.
   - every Settings section is reachable and 44 px on the phone;
   - no sideways scroll and no page error.
   Every check passed.
-- `tests/dead-taps.mjs` on the same proof hall: see the PR body for the run.
-- No emulator raises a real keyboard: the visual-viewport case is covered by `measure` and the shrunk screen. The live
-  proof on a phone width is in the PR.
+- `tests/dead-taps.mjs` on the same proof hall: 18 page views, 199 taps, 0 dead, and 0 targets under 44 px on the
+  phone.
+- No emulator raises a real keyboard: the visual-viewport case is covered by `measure` and the shrunk screen only.
+  This note records no proof on a real phone; that proof comes after release.
 
 ### Files
 `server/src/{doors,plane,routes-doors,routes-plane}.ts`, `server/test/{doors,plane,plane-group}.test.ts`,

@@ -1,7 +1,7 @@
 /**
  * The doors page (plan 396 rank 5): each door of the house the hall leans on, whether it answers, what goes missing
- * without it, and the command that raises it. Read-only: every state is asked when the page asks, and nothing here
- * raises or changes a door.
+ * without it, and the command that raises it. Every state is asked when the page asks, and nothing here raises or
+ * changes a door. A door can also be checked on its own button, and the bell's check sends a real test notice.
  */
 import fs from 'node:fs';
 import net from 'node:net';
