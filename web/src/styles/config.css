@@ -263,6 +263,15 @@
 .send-out { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
 .send-out .cfg-btn { align-self: flex-start; min-height: 36px; }
 .door-row__raise { display: inline-block; margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.door-row { align-items: flex-start; }
+.door-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-primary); background: var(--color-bg-tertiary); color: var(--color-text-primary); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; }
+.door-btn:hover:not(:disabled) { background: var(--color-bg-secondary-hover); }
+.door-btn:disabled { opacity: 0.55; cursor: default; }
+.door-btn:focus-visible { outline: 2px solid var(--ymir-chisel); outline-offset: 2px; }
+.door-row__check { margin-top: 8px; align-self: flex-start; }
+.door-row__answer { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--ymir-steel-wash); color: var(--color-text-primary); font-size: var(--text-sm); line-height: 18px; }
+.door-row__answer.is-bad { background: var(--ymir-danger-dim); color: var(--ymir-danger-text); }
 .home-todos { margin-top: 22px; }
 .modal.conversations { width: min(640px, calc(100vw - 24px)); max-height: min(80vh, 720px); display: flex; flex-direction: column; }
 .conversations__body { display: flex; flex-direction: column; gap: 12px; padding: 14px; overflow-y: auto; }

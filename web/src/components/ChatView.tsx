@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { Bot, Row } from '@shared/types';
 import { BotAvatarFor } from '../avatar/BotAvatar';
 import { api } from '../lib/api';
 import { botVars } from '../lib/colors';
@@ -10,6 +11,25 @@ import { Menu } from './Menu';
 import { Transcript } from './Transcript';
 import { VoiceCallBar } from './VoiceCallBar';
 import { RoomsButton } from './Sidebar';
+
+/** The conversation's messages as plain text (who, then what), copied to the clipboard; the sentence says what happened. */
+export async function copyChat(bot: Pick<Bot, 'name' | 'label'>, rows: Row[], clip: Pick<Clipboard, 'writeText'> | undefined = navigator.clipboard): Promise<string> {
+  const text = chatText(bot, rows);
+  if (!text) return 'There is nothing in this conversation to copy yet.';
+  try { await clip!.writeText(text); return 'Copied the conversation as text.'; }
+  catch { return 'This browser would not let the page copy. Select the text and copy it by hand.'; }
+}
+
+export function chatText(bot: Pick<Bot, 'name' | 'label'>, rows: Row[]): string {
+  const name = displayName(bot);
+  return rows
+    .filter((r) => r.body.type === 'message' && r.body.text.trim())
+    .map((r) => {
+      const m = r.body as Extract<Row['body'], { type: 'message' }>;
+      return `${m.role === 'user' ? (m.from?.name ?? 'You') : name}:\n${m.text.trim()}`;
+    })
+    .join('\n\n');
+}
 
 export function ChatView() {
   const bot = useSelectedBot();
@@ -64,7 +84,8 @@ export function ChatView() {
               <Icon name="sidebar" opacity={0.66} style={{ transform: 'scaleX(-1)' }} />
             </button>
           )}
-          <button type="button" className="share-btn" onClick={() => flash('Sharing isn’t available in Bilskirnir yet')}>Share</button>
+          {/* Share copies the conversation as text: a chat has no address of its own yet to send (audit row 11, brief item 4) */}
+          <button type="button" className="share-btn" onClick={() => copyChat(bot, rows).then(flash)} title="Copy this conversation as text, to paste anywhere">Copy chat</button>
         </div>
       </header>
       {toast && <div className="toast" role="status">{toast}</div>}
