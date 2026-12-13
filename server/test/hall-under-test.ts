@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { gatewaysUnder, reapGatewaysUnder } from '../src/engine-port.js';
 
 const SERVER = path.resolve(import.meta.dirname, '..');
 
@@ -16,8 +17,14 @@ export const freePort = () => new Promise<number>((resolve) => {
 });
 
 const made: string[] = [];
-// each test file clears away the folders it made itself, and nothing else
-process.on('exit', () => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+// each test file clears away the folders it made itself, and nothing else — and first stops every Hermes gateway (and
+// its MCP children) that was started with a home on that ground, even when a test failed (plan 421 part 3)
+process.on('exit', () => {
+  for (const d of made) {
+    for (const pid of gatewaysUnder(d)) { try { process.kill(-pid, 'SIGKILL'); } catch { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } } }
+    fs.rmSync(d, { recursive: true, force: true });
+  }
+});
 
 export function ground(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hall-test-'));
@@ -66,6 +73,7 @@ export async function raise(extra: Record<string, string> = {}, dir = ground()):
   const url = `http://127.0.0.1:${port}`;
   const stop = async () => {
     if (child.exitCode === null) { const gone = new Promise((r) => child.once('exit', r)); child.kill('SIGKILL'); await gone; }
+    await reapGatewaysUnder(dir);
   };
   for (let i = 0; ; i++) {
     try { if ((await fetch(`${url}/api/health`)).ok) break; } catch { /* not up yet */ }

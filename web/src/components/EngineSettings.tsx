@@ -25,6 +25,23 @@ function catProviders(v: ModelsView | null, where: 'local' | 'online') {
     .sort((a, b) => Number(b.models.some((m) => m.allowed)) - Number(a.models.some((m) => m.allowed)));
 }
 
+const norm = (u?: string | null) => (u ?? '').replace(/\/+$/, '').toLowerCase();
+
+/** The catalog's provider for a model the bot's Hermes config names: by its address, else by its provider's name. */
+function hermesProvider(v: ModelsView | null, h: { provider: string | null; baseUrl: string | null } | null | undefined) {
+  if (!v || !h) return null;
+  return v.providers.find((p) => !!h.baseUrl && norm(p.baseUrl) === norm(h.baseUrl))
+    ?? v.providers.find((p) => !!h.provider && h.provider !== 'custom' && p.id === h.provider) ?? null;
+}
+
+/** Words for where a Hermes model runs: the catalog's name for it, else Hermes' own provider name, else the host. */
+function providerWords(v: ModelsView | null, h: { provider: string | null; baseUrl: string | null }): string {
+  const p = hermesProvider(v, h);
+  if (p) return p.name;
+  if (h.provider && h.provider !== 'custom') return h.provider;
+  try { return h.baseUrl ? new URL(h.baseUrl).host : 'its own provider'; } catch { return 'its own provider'; }
+}
+
 export function EngineSettings({ bot }: { bot: Bot }) {
   const viewerOpen = useStore((s) => s.viewerOpen);
   const set = useStore((s) => s.set);
@@ -43,6 +60,8 @@ export function EngineSettings({ bot }: { bot: Bot }) {
   const [where, setWhere] = useState<'local' | 'online'>('local');
   const [catProvider, setCatProvider] = useState('');
   const [catModel, setCatModel] = useState('');
+  // the person has chosen something in this panel: the bot's Hermes settings no longer move the choosers
+  const picked = useRef(false);
   // plan 275 wave 1: the model Hermes falls back to when this one fails (a local model, so an outage is never an error)
   const [fallback, setFallbackState] = useState<string>('');
   const [fbBusy, setFbBusy] = useState(false);
@@ -77,7 +96,26 @@ export function EngineSettings({ bot }: { bot: Bot }) {
     return () => { alive = false; };
   }, [botId, apply]);
 
-  useEffect(() => { dirty.current = false; setEngine(null); setNote(null); setSigningIn(false); return load(); }, [load]);
+  useEffect(() => { dirty.current = false; picked.current = false; setEngine(null); setNote(null); setSigningIn(false); return load(); }, [load]);
+
+  // plan 421 part 4: a bot the hall has no choice recorded for still runs on what its own Hermes config says. The
+  // choosers start there, so the panel never reads "None found" while the bot runs on a provider the catalog lists.
+  const hermes = engine?.hermes ?? null;
+  useEffect(() => {
+    if (!catalog || picked.current || catProvider) return;
+    const mine = hermesProvider(catalog, hermes);
+    if (mine) {
+      setWhere(catProviders(catalog, 'local').some((p) => p.id === mine.id) ? 'local' : 'online');
+      setCatProvider(mine.id);
+      setCatModel(mine.models.some((m) => m.id === hermes?.model) ? hermes!.model! : mine.models.find((m) => m.allowed)?.id ?? '');
+      return;
+    }
+    // one tab empty, the other not: show the one that has providers
+    if (!catProviders(catalog, where).length) {
+      const other = where === 'local' ? 'online' : 'local';
+      if (catProviders(catalog, other).length) setWhere(other);
+    }
+  }, [catalog, hermes?.model, hermes?.baseUrl, hermes?.provider, catProvider, where]);
 
   // The agent takes a moment to come up after a change or a restart.
   const starting = engine?.status === 'starting';
@@ -150,26 +188,27 @@ export function EngineSettings({ bot }: { bot: Bot }) {
           <button key={w} type="button" role="radio" aria-checked={where === w} className={`engine__where-btn${where === w ? ' is-on' : ''}`}
             onClick={() => {
               if (where === w) return;
+              picked.current = true;
               setWhere(w); setNote(null);
               const first = catProviders(catalog, w)[0];
               setCatProvider(first?.id ?? ''); setCatModel(first?.models.find((m) => m.allowed)?.id ?? '');
             }}>
             {w === 'local' ? 'Local' : 'Online'}
-            <span>{w === 'local' ? 'on this machine or the fleet' : 'a hosted provider'}</span>
+            <span>{catalog && !catProviders(catalog, w).length ? 'none found' : w === 'local' ? 'on this machine or the fleet' : 'a hosted provider'}</span>
           </button>
         ))}
       </div>
       <div className="panel-row panel-row--setting">
         <span>Provider</span>
-        <PickList label="Provider" value={catProvider} placeholder={catalog ? 'None found' : 'Looking…'}
+        <PickList label="Provider" value={catProvider} placeholder={!catalog ? 'Looking…' : catProviders(catalog, where).length ? 'Choose a provider' : 'None found'}
           options={catProviders(catalog, where).map((p) => ({ value: p.id, label: p.name, hint: `${p.models.filter((m) => m.allowed).length} models` }))}
-          onPick={(id) => { setNote(null); setCatProvider(id); setCatModel(catalog?.providers.find((p) => p.id === id)?.models.find((m) => m.allowed)?.id ?? ''); }} />
+          onPick={(id) => { picked.current = true; setNote(null); setCatProvider(id); setCatModel(catalog?.providers.find((p) => p.id === id)?.models.find((m) => m.allowed)?.id ?? ''); }} />
       </div>
       <div className="panel-row panel-row--setting">
         <span>Model</span>
         <PickList label="Model" value={catModel} placeholder="Choose a provider"
           options={(catalog?.providers.find((p) => p.id === catProvider)?.models ?? []).filter((m) => m.allowed).map((m) => ({ value: m.id, label: m.id }))}
-          onPick={(m) => { setNote(null); setCatModel(m); }} />
+          onPick={(m) => { picked.current = true; setNote(null); setCatModel(m); }} />
       </div>
       <div className="panel-row panel-row--setting">
         <span>If it fails</span>
@@ -192,16 +231,20 @@ export function EngineSettings({ bot }: { bot: Bot }) {
         return held ? <div className="engine__held">{held} more from this provider are held back by the fleet's allow-list.</div> : null;
       })()}
       <div className="engine__actions">
-        <button type="button" className="btn btn--sm btn--bot" disabled={!catModel || busy === 'save' || (catModel === (engine.model ?? '') && catProvider === (bot.provider ?? ''))}
+        <button type="button" className="btn btn--sm btn--bot" disabled={!catModel || busy === 'save' || (catModel === (hermes?.model ?? engine.model ?? '') && catProvider === (hermesProvider(catalog, hermes)?.id ?? bot.provider ?? ''))}
           onClick={async () => {
             if (!catProvider || !catModel || busy) return;
             setBusy('save'); setNote(null);
-            try { await configApi.chooseModel(botId, catProvider, catModel); dirty.current = false; load(true); setNote(null); }
+            try { await configApi.chooseModel(botId, catProvider, catModel); dirty.current = false; picked.current = false; load(true); setNote(null); }
             catch (e) { setNote(`Couldn’t save: ${(e as Error).message || 'the engine did not answer'}`); }
             finally { setBusy(null); }
           }}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
-        <span className="engine__now">Now: {engine.model ?? 'none'}</span>
+        <span className="engine__now" title={hermes?.model ? `From ${bot.name}’s own Hermes settings` : undefined}>
+          Now: {hermes?.model ? `${hermes.model} through ${providerWords(catalog, hermes)}` : (engine.model ?? 'none')}
+        </span>
       </div>
+      {hermes?.fallback && <div className="engine__held">If it fails, Hermes falls back to {hermes.fallback.model} through {providerWords(catalog, hermes.fallback)}.</div>}
+      {engine.notice && <div className="engine__notice" role="status"><span>{engine.notice}</span></div>}
       {(signInTo || openSubscriptions.length > 0) && (
         <button type="button" className="panel-row panel-row--action engine__signin" onClick={signIn} disabled={busy === 'signin'}>
           <Icon name="monitor" size={14} opacity={0.56} />

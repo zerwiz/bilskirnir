@@ -8,6 +8,7 @@ import type { ActivityKind, MessageBody, ToolCallBody } from '../types.js';
 import { toolkitInfo } from '../composio.js';
 import { screenForWork } from '../computer.js';
 import { engineFor, engineHome } from '../engine.js';
+import { readHermesSettings } from '../hermes-settings.js';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import Database from 'better-sqlite3';
@@ -452,6 +453,10 @@ async function runTurn(botId: string, trigger: Trigger) {
     await screenForWork(userId, botId).catch((e) => console.warn(`[computer] screen not ready for ${botId}: ${e?.message ?? e}`));
     const hermesEngine = bot.engine === 'pi' ? null : await engineFor(botId);
     if (ctrl.signal.aborted) throw new Error('interrupted');
+    // plan 421 part 4: a model chosen in the hall is written into the bot's Hermes config with its address, and the
+    // config is the truth. A provider name is sent with a turn only when that config names no address of its own:
+    // Hermes refused a catalog name it does not know ("Unknown provider 'llama-swap'").
+    const turnProvider = hermesEngine && bot.provider && !readHermesSettings(hermesEngine.home).baseUrl ? bot.provider : null;
 
     let input = triggerText(trigger);
     if (bot.handback_at) {
@@ -531,7 +536,7 @@ async function runTurn(botId: string, trigger: Trigger) {
         headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...(engine.key ? { authorization: `Bearer ${engine.key}` } : {}) },
         body: JSON.stringify({
           model: bot.model || 'hermes-agent',
-          ...(bot.provider ? { provider: bot.provider } : {}),
+          ...(turnProvider ? { provider: turnProvider } : {}),
           input,
           instructions: await instructionsFor(userId, botId),
           // One engine-side thread per conversation; "New chat" bumps the generation and starts another.
@@ -652,7 +657,7 @@ async function runTurn(botId: string, trigger: Trigger) {
         method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json', ...auth },
         body: JSON.stringify({
           input, instructions, session_id: sessionId,
-          ...(bot.model ? { model: bot.model } : {}), ...(bot.provider ? { provider: bot.provider } : {}),
+          ...(bot.model ? { model: bot.model } : {}), ...(turnProvider ? { provider: turnProvider } : {}),
           // Hermes reads the effort NESTED (model_options.reasoning.effort); a flat reasoning_effort was ignored, and a
           // bare run on deepseek-v4.1-flash spent 45,421 tokens reasoning over "reply: noted" (2026-11-13)
           model_options: { reasoning: reasoningFor(botId, bot.generation, bot.effort) },
