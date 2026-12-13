@@ -26,6 +26,7 @@ import './styles/library.css';
 import './styles/plane.css';
 // @ts-expect-error — plain JS module from the design system; its types live beside it in ember.d.ts
 import { startEmbers } from '@design/ember.js';
+import { followViewport } from './lib/viewport';
 
 // The hearth burns behind the whole app, as it does in Rödd.
 const hearth = document.createElement('canvas');
@@ -33,6 +34,9 @@ hearth.id = 'ember-bg';
 hearth.setAttribute('aria-hidden', 'true');
 document.body.prepend(hearth);
 startEmbers(hearth);
+
+// the shell is as tall as the screen above a phone's keyboard (lib/viewport.ts)
+followViewport();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
