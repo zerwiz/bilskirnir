@@ -12,11 +12,13 @@
 // Settings (RULES/07), each with one documented default:
 //   BILSKIRNIR_URL           the hall to open                 (http://127.0.0.1:8787)
 //   BILSKIRNIR_BOOT_TIMEOUT  seconds to wait for it to answer (30)
+//   ~/.config/bilskirnir/desktop.properties   hallUrl, hallLoginUrl: open the hall's page instead (hall.js)
 //   YMIR_WINDOW_BUTTONS      on|off — the platform layer's answer on the frame's buttons (below)
 
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, shell } = require('electron');
 const http = require('node:http');
 const path = require('node:path');
+const { hallConfig, openHallWindow } = require('./hall');
 
 const URL_ = (process.env.BILSKIRNIR_URL || 'http://127.0.0.1:8787').replace(/\/+$/, '');
 const BOOT_TIMEOUT_MS = Number(process.env.BILSKIRNIR_BOOT_TIMEOUT || 30) * 1000;
@@ -64,7 +66,16 @@ function silentHall() {
 </div></body>`;
 }
 
+const HALL = hallConfig(process.env, { app: 'bilskirnir', key: 'hallUrl', title: 'Bilskirnir' });
+
 async function open() {
+  // the hall road (hall.js): the page, the server and the sign-in are the hall's; nothing is waited for here
+  if (HALL) {
+    win = openHallWindow(HALL, { app, BrowserWindow, session, shell },
+      { width: 1280, height: 820, minWidth: 360, minHeight: 560, icon: ICON, frame: WINDOW_BUTTONS });
+    win.on('closed', () => { win = null; });
+    return;
+  }
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 360, minHeight: 560,
     title: 'Bilskirnir',

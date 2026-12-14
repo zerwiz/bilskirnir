@@ -180,6 +180,39 @@ esac
 
 MODE="window"; [ "${1:-}" = "--headless" ] && MODE="headless"; [ "${1:-}" = "--dev" ] && MODE="dev"
 
+# The hall road (electron/hall.js): a seat that names a hall opens its page and starts nothing here — no gateway,
+# no server. --headless and --dev keep the local road.
+hall_named() {
+  [ -n "${BILSKIRNIR_HALL_URL:-}" ] && return 0
+  grep -qE '^[[:space:]]*hallUrl[[:space:]]*=[[:space:]]*https://' "${XDG_CONFIG_HOME:-$HOME/.config}/bilskirnir/desktop.properties" 2>/dev/null
+}
+open_window() {  # open_window <what it shows> — the one window launch, for both roads
+if window_up; then say "the window" "already open — kept"; exit 0; fi
+ELECTRON="$(resolve_electron)"
+[ -n "$ELECTRON" ] || { say "the window" "no electron binary — install electron, or open the hall in a browser"; exit 1; }
+# The frame's buttons are the platform layer's question (bin/host/host-sense.sh): on a tiling
+# compositor (Omarchy's Hyprland) the window is frameless and draws no _ □ ×, elsewhere it keeps
+# them (Rule 05). The answer crosses into the shell as YMIR_WINDOW_BUTTONS; app-lib answers it.
+if [ -r "$(dirname "$(dirname "$APP")")/bin/desktop/app-lib.sh" ]; then
+  # shellcheck source=../../bin/desktop/app-lib.sh
+  . "$(dirname "$(dirname "$APP")")/bin/desktop/app-lib.sh"
+  YMIR_WINDOW_BUTTONS="$(app_window_buttons)"
+else
+  YMIR_WINDOW_BUTTONS="on"
+fi
+export YMIR_WINDOW_BUTTONS
+DEBUG=(); _dp="${BILSKIRNIR_DEBUG_PORT:-${YMIR_DEVTOOLS_PORT:-}}"
+[ -n "$_dp" ] || _dp="$(app_devtools_port bilskirnir 2>/dev/null || true)"
+[ -n "$_dp" ] || _dp=9314   # its fixed door in Ymir's table (app-lib.sh), when Ymir is not here to ask
+[ -n "$_dp" ] && DEBUG=(--remote-debugging-port="$_dp")
+BILSKIRNIR_URL="${OPEN_URL:-}" spawn window "$APP" "$ELECTRON" "${DEBUG[@]}" "$APP/electron"
+sleep 2
+if window_up; then say "the window" "open ($1)"; else say "the window" "did not stay open — see data/run/window.log"; return 1; fi
+say "lower it" "apps/bilskirnir/start.sh --stop"
+}
+
+if [ "$MODE" = "window" ] && hall_named; then open_window "the hall's page"; exit $?; fi
+
 # 1 · setup (only when something is stale — setup never empties a running app's floor)
 if ! "$APP/setup.sh" --check >/dev/null 2>&1; then
   say "setup" "stale — running apps/bilskirnir/setup.sh"
@@ -257,25 +290,4 @@ if [ "$MODE" = "headless" ]; then
   say "the window" "skipped (headless) — open $OPEN_URL"
   exit 0
 fi
-if window_up; then say "the window" "already open — kept"; exit 0; fi
-ELECTRON="$(resolve_electron)"
-[ -n "$ELECTRON" ] || { say "the window" "no electron binary — install electron, or open $OPEN_URL in a browser"; exit 1; }
-# The frame's buttons are the platform layer's question (bin/host/host-sense.sh): on a tiling
-# compositor (Omarchy's Hyprland) the window is frameless and draws no _ □ ×, elsewhere it keeps
-# them (Rule 05). The answer crosses into the shell as YMIR_WINDOW_BUTTONS; app-lib answers it.
-if [ -r "$(dirname "$(dirname "$APP")")/bin/desktop/app-lib.sh" ]; then
-  # shellcheck source=../../bin/desktop/app-lib.sh
-  . "$(dirname "$(dirname "$APP")")/bin/desktop/app-lib.sh"
-  YMIR_WINDOW_BUTTONS="$(app_window_buttons)"
-else
-  YMIR_WINDOW_BUTTONS="on"
-fi
-export YMIR_WINDOW_BUTTONS
-DEBUG=(); _dp="${BILSKIRNIR_DEBUG_PORT:-${YMIR_DEVTOOLS_PORT:-}}"
-[ -n "$_dp" ] || _dp="$(app_devtools_port bilskirnir 2>/dev/null || true)"
-[ -n "$_dp" ] || _dp=9314   # its fixed door in Ymir's table (app-lib.sh), when Ymir is not here to ask
-[ -n "$_dp" ] && DEBUG=(--remote-debugging-port="$_dp")
-BILSKIRNIR_URL="$OPEN_URL" spawn window "$APP" "$ELECTRON" "${DEBUG[@]}" "$APP/electron"
-sleep 2
-window_up && say "the window" "open ($OPEN_URL)" || say "the window" "did not stay open — see data/run/window.log"
-say "lower it" "apps/bilskirnir/start.sh --stop"
+open_window "$OPEN_URL"
