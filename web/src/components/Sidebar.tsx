@@ -137,6 +137,7 @@ export function Sidebar() {
         <NornirIsland />
         <Island view="calls" label="Your calls" glyph="tasks" note="decisions only you can make" />
         <Island view="fleet" label="Fleet board" glyph="tasks" note="room and work on every machine" />
+        <Island view="meetings" label="Meetings" glyph="book" note="send a note-taker, read what was said" />
         <Island view="hall" label="The house" glyph="clock" />
         <Island view="doors" label="Doors" glyph="gear" />
         <Island view="library" label="Library" glyph="book" />

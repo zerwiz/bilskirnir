@@ -265,3 +265,14 @@ export const callsApi = {
   get: () => req<{ calls: Call[]; unread: string[]; at: number }>('GET', '/calls'),
   answer: (id: string, answer: string) => req<CallAnswered>('POST', '/calls/answer', { id, answer }),
 };
+
+/** Meetings (plan 427): Ymir's `systems/snotra/services/vexa/meetings.sh`, the operator's alone. */
+export interface Meeting { id: string; workspace: string; title: string; date: string; platform: string; source: string; classification: string; has_transcript: boolean; bot: boolean }
+export interface MeetingList { engine: { ok: boolean; why: string }; meetings: Meeting[] }
+export interface MeetingDetail extends Meeting { transcript: string; live: string[]; status: string; why: string }
+export const meetingsApi = {
+  get: () => req<MeetingList>('GET', '/meetings'),
+  show: (id: string) => req<MeetingDetail>('GET', `/meetings/${encodeURIComponent(id)}`),
+  send: (o: { url: string; title?: string; confidential?: boolean }) => req<Meeting>('POST', '/meetings/send', o),
+  stop: (id: string) => req<Meeting>('POST', `/meetings/${encodeURIComponent(id)}/stop`, {}),
+};
