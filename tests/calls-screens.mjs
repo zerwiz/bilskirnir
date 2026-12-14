@@ -6,32 +6,58 @@
 // `npm ci` and `npm run build -w web`:
 //
 //   npm i --no-save playwright
-//   node tests/calls-fixture.mjs /tmp/calls-proof
-//   (. /tmp/calls-proof/hall.env && cd server && PORT=8798 exec node --import tsx src/index.ts) &
-//   node tests/calls-screens.mjs http://127.0.0.1:8798 /tmp/calls-proof
+//   dir=$(node tests/calls-fixture.mjs)
+//   (. "$dir/hall.env" && cd server && PORT=8798 exec node --import tsx src/index.ts) &
+//   node tests/calls-screens.mjs http://127.0.0.1:8798 "$dir"
 //   kill %1
 //
 // For each width it opens the page from its own address (#calls), sees one call from each of the four sources, picks an
 // option and sends it (the done line shows), then answers a call whose door refuses and sees the door's words.
 // Every scene is pictured and checked: no page error, no sideways scroll, every control named and at least 44 px.
 // A send writes to the hall's home, so there is no default address, and a hall showing any call that is not the
-// fixture's is left alone.
-import { chromium } from 'playwright';
+// fixture's is left alone. The fixture directory must be one calls-fixture.mjs made, and the hall is checked before
+// anything is written or reset.
 import { execSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DOOR_ERROR, writeFixture } from './calls-fixture.mjs';
+import { DOOR_ERROR, ownFixture, resetFixture } from './calls-fixture.mjs';
 
 const [url, fixture, outArg] = process.argv.slice(2);
 if (!url || !fixture) { console.error('usage: node tests/calls-screens.mjs <url> <fixture-dir> [out-dir]'); process.exit(2); }
+try { ownFixture(fixture); } catch (e) { console.error(e.message); process.exit(2); }
 const out = outArg ?? join(fixture, 'out');
-mkdirSync(out, { recursive: true });
+const { chromium } = await import('playwright');
 const probe = () => { for (const b of ['chromium', 'chromium-browser', 'google-chrome-stable']) { try { return execSync(`command -v ${b}`, { shell: '/bin/sh' }).toString().trim(); } catch { /* next */ } } return undefined; };
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? probe() });
 const sizes = [
   { name: 'wide', width: 1440, height: 900, mobile: false },
   { name: 'phone', width: 390, height: 844, mobile: true },
 ];
+const FIXTURE_IDS = ['C-001', 'D-0001', 'D-0002', 'P-7', 'S'];
+/** The page at #calls and the ids of the calls its hall shows. */
+async function openCalls(page) {
+  try {
+    await page.goto(`${url}/#calls`, { waitUntil: 'networkidle' });
+    const answer = await page.request.get(`${url}/api/calls`);
+    const calls = answer.ok() ? (await answer.json()).calls : [];
+    return { status: answer.status(), ids: calls.map((c) => c.id.replace(/^S-.*/, 'S')).sort() };
+  } catch {
+    return { status: 'no answer', ids: [] };
+  }
+}
+async function refuse({ status, ids }) {
+  console.error(`calls-screens: ${url} does not read the fixture at ${fixture} (${status}: ${ids.join(' ') || 'no calls'}). Nothing was sent.`);
+  await browser.close();
+  process.exit(2);
+}
+
+// The hall check comes first: nothing is reset until the hall shows only the fixture's calls (fewer after a proof).
+const first = await browser.newPage();
+const seen = await openCalls(first);
+if (!seen.ids.length || seen.ids.some((id) => !FIXTURE_IDS.includes(id))) await refuse(seen);
+await first.close();
+mkdirSync(out, { recursive: true });
+
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
 
@@ -53,7 +79,7 @@ async function audit(page, label) {
 }
 
 for (const s of sizes) {
-  writeFixture(fixture); // every call open again
+  resetFixture(fixture); // every call open again
   const ctx = await browser.newContext({ viewport: { width: s.width, height: s.height }, isMobile: s.mobile, hasTouch: s.mobile, deviceScaleFactor: s.mobile ? 2 : 1, colorScheme: 'dark' });
   const page = await ctx.newPage();
   const errors = [];
@@ -63,15 +89,8 @@ for (const s of sizes) {
   const shot = async (name) => { await page.waitForTimeout(300); await page.screenshot({ path: join(out, `calls-${name}-${s.name}.png`) }); };
   const card = (id) => page.locator(`.call[data-call="${id}"]`);
 
-  await page.goto(`${url}/#calls`, { waitUntil: 'networkidle' });
-  const answer = await page.request.get(`${url}/api/calls`);
-  const calls = answer.ok() ? (await answer.json()).calls : [];
-  const ids = calls.map((c) => c.id.replace(/^S-.*/, 'S')).sort().join(' ');
-  if (ids !== 'C-001 D-0001 D-0002 P-7 S') {
-    console.error(`calls-screens: ${url} does not read the fixture at ${fixture} (${answer.status()}: ${ids || 'no calls'}). Nothing was sent.`);
-    await browser.close();
-    process.exit(2);
-  }
+  const shown = await openCalls(page);
+  if (shown.ids.join(' ') !== FIXTURE_IDS.join(' ')) await refuse(shown);
   await card('C-001').waitFor({ timeout: 30_000 });
   check(await page.locator('.calls-view__title').innerText() === 'Your calls', `${s.name}: #calls opens Your calls`);
   for (const [id, source, what] of [['C-001', 'masterplan.md', 'a call table'], ['D-0001', 'D-0001.decision', 'the decisions ledger'], ['P-7', 'problems/mill.md', 'the problem register']]) {

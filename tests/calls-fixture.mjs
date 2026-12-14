@@ -1,23 +1,52 @@
 // calls-fixture.mjs — an invented home for the pictures and proofs of Your calls. Every plan, problem, decision and
 // person in it is made up; none of it is anyone's.
 //
-//   node tests/calls-fixture.mjs <dir>
+//   node tests/calls-fixture.mjs
 //
-// writes <dir>/home (masterplan, one plan, a problem register, two decisions, the operator file), <dir>/runtime (stand-ins
+// makes a fresh directory of its own under the temp directory, prints its path, and writes there <dir>/home (masterplan, one plan, a problem register, two decisions, the operator file), <dir>/runtime (stand-ins
 // for Ymir's doors: nothing is committed, nobody is told) and <dir>/hall.env (the whole environment of a test hall that
 // reads them). The decisions door refuses D-0002 on purpose, so a door error can be seen on the page.
-// Writing it again puts every call back to open.
+// resetFixture(<dir>) puts every call back to open. It takes only a directory this fixture made, and refuses any other
+// path: the only thing ever deleted is <dir>/home inside such a directory.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const DOOR_ERROR = 'decision: the ledger is locked by another hand';
 
-export function writeFixture(at) {
+const PREFIX = 'calls-fixture-';
+const STAMP = '.calls-fixture';
+
+/** A new directory of the fixture's own, stamped, with every call open. */
+export function makeFixture() {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), PREFIX));
+  fs.writeFileSync(path.join(dir, STAMP), '');
+  write(dir);
+  return dir;
+}
+
+/** `at` as a directory makeFixture made; throws for any other path. Nothing is written or deleted here. */
+export function ownFixture(at) {
   const dir = path.resolve(at);
+  const stat = (p) => fs.lstatSync(p, { throwIfNoEntry: false });
+  const own = path.dirname(dir) === fs.realpathSync(os.tmpdir()) && path.basename(dir).startsWith(PREFIX)
+    && stat(dir)?.isDirectory() && stat(dir).uid === (process.getuid?.() ?? stat(dir).uid) && stat(path.join(dir, STAMP))?.isFile();
+  if (!own) throw new Error(`calls-fixture: ${dir} is not a directory this fixture made (run node tests/calls-fixture.mjs). Nothing was changed.`);
+  return dir;
+}
+
+/** Put every call back to open in a directory makeFixture made. */
+export function resetFixture(at) {
+  const dir = ownFixture(at);
+  fs.rmSync(path.join(dir, 'home'), { recursive: true, force: true });
+  write(dir);
+  return dir;
+}
+
+function write(dir) {
   const home = path.join(dir, 'home');
   const put = (file, body, mode) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, body, mode ? { mode } : undefined); };
-  fs.rmSync(home, { recursive: true, force: true });
 
   put(path.join(home, 'hodd/identity/operator.yaml'), 'name: The keeper\nemail: keeper@example.test\n');
   put(path.join(home, 'hodd/docs/masterplan.md'), [
@@ -58,10 +87,9 @@ export function writeFixture(at) {
   };
   put(path.join(dir, 'hall.env'), Object.entries(hallEnv).map(([k, v]) => `export ${k}=${q(v)}\n`).join(''));
   for (const d of ['engines', 'pi', 'hermes']) fs.mkdirSync(path.join(dir, d), { recursive: true });
-  return dir;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  if (!process.argv[2]) { console.error('usage: node tests/calls-fixture.mjs <dir>'); process.exit(2); }
-  console.log(`invented calls at ${writeFixture(process.argv[2])}`);
+  if (process.argv.length > 2) { console.error('usage: node tests/calls-fixture.mjs  (it takes no path: it makes its own directory and prints it)'); process.exit(2); }
+  console.log(makeFixture());
 }

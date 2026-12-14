@@ -7,5 +7,10 @@
 line, and sees a door's refusal on its card. It checks for no page error, no sideways scroll, and every control named
 and at least 44 px. It sends nothing to a hall that shows any other call.
 
+**The fixture deletes only its own directory.** `calls-fixture.mjs` took any path and removed `<path>/home` before the
+hall was checked. It now makes a fresh directory under the temp directory and resets only a directory it made; any
+other path is refused, and the hall is checked first. `node tests/calls-fixture.test.mjs` plants a file outside and
+sees that it survives.
+
 **Proof.** `node tests/calls-screens.mjs <url> <fixture-dir>` (commands in the file's header): every check holds.
 Pictures: `docs/img/your-calls/`.
