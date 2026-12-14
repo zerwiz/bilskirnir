@@ -2,7 +2,7 @@
  * Your calls: every decision only the operator can make, in one list, read from where each one is recorded in the home.
  *
  *  - a `call[n]{…}` TOON table in the masterplan, a plan or a council audit (question, options, recommendation)
- *  - an open or doing row of a problem register (hodd/reports/problems/*.md) whose owner is the operator
+ *  - an open or doing row of a problem register ($YMIR_HOME/hodd/reports/problems/*.md) whose owner is the operator
  *  - an open decision of the ledger (state/D-*.decision, Ymir plan 388)
  *  - an item under a "For the Allfather" / "Questions for the Allfather" heading of a live plan or council audit
  *
