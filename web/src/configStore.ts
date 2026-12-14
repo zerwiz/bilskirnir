@@ -8,7 +8,7 @@ export type Theme = 'system' | 'light' | 'dark';
 export type BotSettingsTab = 'general' | 'skills' | 'memories' | 'routines';
 export type AppSection = 'general' | 'computer' | 'models' | 'permissions' | 'apps' | 'account';
 
-export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors' | 'library' | 'rooms' | 'threads' | 'fleet';
+export type View = 'chat' | 'tasks' | 'nornir' | 'hall' | 'doors' | 'library' | 'rooms' | 'threads' | 'fleet' | 'calls';
 
 interface ConfigUI {
   botSettings: { botId: string; tab: BotSettingsTab } | null;
@@ -43,8 +43,8 @@ export const useConfigUI = create<ConfigUI>((set, get) => ({
   botSettings: null,
   appSettings: null,
   // a link into the Library (#library=<path>) opens on the Library
-  // and #fleet opens the Fleet board (a link he can keep on his phone)
-  view: typeof location !== 'undefined' && location.hash.startsWith('#library=') ? 'library' : typeof location !== 'undefined' && location.hash === '#fleet' ? 'fleet' : 'chat',
+  // and #fleet opens the Fleet board, #calls Your calls (links he can keep on his phone)
+  view: typeof location !== 'undefined' && location.hash.startsWith('#library=') ? 'library' : typeof location !== 'undefined' && location.hash === '#fleet' ? 'fleet' : typeof location !== 'undefined' && location.hash === '#calls' ? 'calls' : 'chat',
   theme: readTheme(),
   versions: {},
   openBotSettings: (botId, tab = 'general') => set({ botSettings: { botId, tab } }),

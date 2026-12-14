@@ -1,0 +1,26 @@
+/* calls.css — Your calls. House cloth only: tokens, never a raw colour or a font name (tests/no-raw-style.sh).
+   Every control is at least 44 px tall; one column that fits a phone. */
+
+.calls-view { font-family: var(--ymir-font-body); }
+.calls-view .chat__rooms-btn { width: 44px; height: 44px; }
+.calls-view__title { font: 600 var(--ymir-s-title) var(--ymir-font-head); }
+.calls-view__count { margin-left: auto; font: 500 var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-quiet); white-space: nowrap; }
+.calls-view__empty { color: var(--ymir-text-quiet); }
+.calls-view__older { width: 100%; margin: var(--ymir-space-5) 0 var(--ymir-space-3); }
+
+.call-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ymir-space-4); }
+.call { background: var(--color-bg-elevated); border: 0.5px solid var(--color-border-secondary); border-radius: var(--radius-md); padding: var(--ymir-space-4); display: flex; flex-direction: column; gap: var(--ymir-space-3); min-width: 0; overflow-wrap: anywhere; }
+.call__question { margin: 0; font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); color: var(--color-text-primary); }
+.call__rec { margin: 0; color: var(--color-text-secondary); }
+.call__rec.is-none { color: var(--ymir-text-quiet); }
+.call__options, .call__confirm { display: flex; flex-wrap: wrap; gap: var(--ymir-space-2); }
+.call__option, .call__send { min-height: 44px; padding: var(--ymir-space-2) var(--ymir-space-4); border-radius: var(--radius-sm); border: 0.5px solid var(--color-border-secondary); background: var(--color-bg-tertiary); color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.call__option.is-recommended { border-color: var(--color-primary); border-width: 1.5px; }
+.call__option[aria-pressed="true"] { background: var(--color-bg-secondary-active); }
+.call__option.is-own { background: transparent; }
+.call__send { background: var(--color-primary); color: var(--color-bg-chrome); font-weight: 600; }
+.call__option:disabled, .call__send:disabled { opacity: 0.5; cursor: default; }
+.call__own { width: 100%; min-height: 88px; padding: var(--ymir-space-3); border-radius: var(--radius-sm); border: 0.5px solid var(--color-border-secondary); background: var(--color-bg-tertiary); color: var(--color-text-primary); font: inherit; }
+.call__meta { margin: 0; display: flex; flex-direction: column; gap: var(--ymir-space-1); font: 500 var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-quiet); }
+.call__error { margin: 0; color: var(--ymir-danger); background: var(--ymir-danger-dim); border-radius: var(--radius-sm); padding: var(--ymir-space-3); }
+.call-done { border: 0.5px solid var(--color-border-secondary); border-radius: var(--radius-sm); padding: var(--ymir-space-3); }

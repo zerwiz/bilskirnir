@@ -254,3 +254,14 @@ export const fleetBoardApi = {
   get: (fresh = false) => req<FleetBoard>('GET', `/fleet-board${fresh ? '?fresh=1' : ''}`),
   tell: (o: { verb: FleetVerb; text?: string; machine?: string; dryRun?: boolean }) => req<FleetTellReport>('POST', '/fleet-board/tell', o),
 };
+
+/** Your calls: every open decision only the operator can make, read from the home (server/src/calls.ts). */
+export interface Call {
+  id: string; kind: 'call' | 'register' | 'decision' | 'section'; question: string; options: string[];
+  recommend: string; blocks: string; source: string; where: string; machine: string;
+}
+export interface CallAnswered { id: string; answer: string; written: string[]; shipped: boolean; shipNote: string; woke: boolean; wakeNote: string }
+export const callsApi = {
+  get: () => req<{ calls: Call[]; unread: string[]; at: number }>('GET', '/calls'),
+  answer: (id: string, answer: string) => req<CallAnswered>('POST', '/calls/answer', { id, answer }),
+};

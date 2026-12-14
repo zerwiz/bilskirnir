@@ -19,7 +19,7 @@ fleetBoardApi.get('/', async (c) => {
  * port on loopback is the "same site" to a Lax cookie. So: JSON by name only (that header forces a preflight, which the
  * hall never answers), and an Origin, when one is sent, must be the hall's own.
  */
-function forged(c: Context): Response | null {
+export function forged(c: Context): Response | null {
   if (!/^application\/json\s*(;|$)/i.test(c.req.header('content-type') ?? '')) return c.json({ error: 'Send the order as application/json.' }, 415);
   const origin = c.req.header('origin');
   if (origin === undefined) return null;

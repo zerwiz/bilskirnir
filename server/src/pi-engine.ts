@@ -130,8 +130,8 @@ export class PiSession {
       ...(resumeFrom ? ['--session', resumeFrom] : []),
       '-ne', '-e', 'builtin:mcp', '--no-skills', '--no-prompt-templates', '--no-themes', '--no-context-files', '-na', '--offline',
       // pi's --tools is an allowlist over MCP tools too: an agent with an allowlist is offered the hall's read-only fleet
-      // tool only if it is named there. Naming any MCP tool hides every other one, so a plain agent gets no allowlist.
-      ...(spec.tools.length ? ['--tools', [...spec.tools, 'mcp__hq__fleet_status'].join(',')] : ['--no-builtin-tools']),
+      // and calls tools only if it is named there. Naming any MCP tool hides every other one, so a plain agent gets no allowlist.
+      ...(spec.tools.length ? ['--tools', [...spec.tools, 'mcp__hq__fleet_status', 'mcp__hq__my_calls'].join(',')] : ['--no-builtin-tools']),
       ...(spec.choice ? ['--model', `${spec.choice.provider}/${spec.choice.model}`] : []),
       '--thinking', spec.thinking,
       ...(spec.prompt ? ['--append-system-prompt', spec.prompt] : []),
