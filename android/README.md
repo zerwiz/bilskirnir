@@ -54,9 +54,9 @@ The artifact is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ### The hall's address, and the one file the build takes from outside
 
-No hall address is built into the app. On first run the app asks for it (a bare host name is enough;
-only https is taken), and for the password sign-in page if the hall has one. The menu's *Change hall
-address* asks again. So an APK carries no real host, and any hall can use the same build (RULES/04).
+No hall address is in the source. A build takes it from `~/.config/bilskirnir/android.properties` (`hallUrl=https://…/`,
+and optionally `hallLoginUrl=…`), or `-PhallUrl=…`; that app opens its hall and never asks. A build with neither asks on
+first run (a bare host name is enough; only https is taken). The menu's *Change hall* asks again either way.
 
 The signing key is named by a file the operator owns, because a public repository carries no key:
 

@@ -9,3 +9,5 @@ in inside an app's embedded WebView; changing the user agent was not enough.
 **Needs.** The hall's login bridge must have the app door (`/oidc/app`, `OIDC_NATIVE_APPS`).
 
 **Proof so far.** The signed APK builds. Not yet proven on a phone.
+
+**Also.** The build can carry the hall address (`hallUrl`, `hallLoginUrl`, from a private file): such an app never asks for it, and *Change hall* stays in the menu.

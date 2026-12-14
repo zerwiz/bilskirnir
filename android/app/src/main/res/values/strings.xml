@@ -3,7 +3,7 @@
     <string name="app_name">Bilskirnir</string>
     <string name="menu_reload">Reload</string>
     <string name="menu_signin">Sign in with a password</string>
-    <string name="menu_address">Change hall address</string>
+    <string name="menu_address">Change hall</string>
     <string name="address_title">Your hall\'s address</string>
     <string name="hint_hall">Hall address, e.g. bilskirnir.example.com</string>
     <string name="hint_signin">Password sign-in page (optional)</string>

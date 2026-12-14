@@ -42,7 +42,7 @@ import android.widget.TextView;
  *
  * <ul>
  *   <li>It keeps no record of its own: no log, no upload. What survives a close is the hall address
- *       the person typed on first run (never built into the app) and the hall's own sign-in cookie,
+ *       built in by whoever made this APK or typed by the person (never in the source) and the hall's own sign-in cookie,
  *       which the WebView keeps so the person does not sign in again.
  *   <li>It never asks for a permission before the page asks for it: the microphone is requested at
  *       the moment Bilskirnir's own interface wants to listen, so the prompt arrives with a reason.
@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     private TextView note;
     private PermissionRequest heldMicAsk;
 
-    /** The two addresses the person typed; empty until first run is done. */
+    /** The two addresses the person typed; where none is typed, the build's own stand in. */
     private static final String HALL = "hall";
     private static final String SIGN_IN = "signIn";
     private SharedPreferences addresses;
@@ -154,11 +154,16 @@ public class MainActivity extends Activity {
     // ---- the hall's address ----------------------------------------------------------------
 
     private String hall() {
-        return addresses.getString(HALL, "");
+        return addresses.getString(HALL, BuildConfig.HALL_URL);
     }
 
     private String signInPage() {
-        return addresses.getString(SIGN_IN, "");
+        String typed = addresses.getString(SIGN_IN, "");
+        // The built-in sign-in page belongs to the built-in hall only, never to one the person chose.
+        if (!typed.isEmpty() || BuildConfig.HALL_LOGIN_URL.isEmpty() || !hall().equals(BuildConfig.HALL_URL)) {
+            return typed;
+        }
+        return HallAddress.signInPage(BuildConfig.HALL_LOGIN_URL, hall());
     }
 
     private EditText addressField(int hint, String value) {
@@ -170,7 +175,7 @@ public class MainActivity extends Activity {
         return field;
     }
 
-    /** Asked on first run, and again from the menu. Closed without an answer, the window says how to return. */
+    /** Asked on first run when the build names no hall, and from the menu (Change hall). Closed without an answer, the window says how to return. */
     private void askAddress() {
         EditText hallField = addressField(R.string.hint_hall, hall());
         EditText signInField = addressField(R.string.hint_signin, signInPage());
