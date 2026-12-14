@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
 
         if (hall().isEmpty()) {
             askAddress();
+        } else if (takeSignIn(getIntent())) {
+            // The app was closed while the browser signed in: the code it brought back opens the hall.
         } else if (state != null && web.restoreState(state) != null) {
             // The window was recreated, not opened: leave it where the person had it.
         } else {
@@ -224,12 +226,25 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+            if (AppSignIn.isHallStart(uri, hall())) {
+                signInInBrowser(uri);
+                return true;
+            }
             if (scheme.equals("http") || scheme.equals("https")) {
                 // Every host on the way — the hall, the identity provider, the page itself — stays
                 // in this window, because that is how one sign-in is carried.
                 return false;
             }
             return handToSystem(uri);
+        }
+
+        /** Some WebViews report a redirect only here; the same road, and one tab either way. */
+        @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+            if (url != null && AppSignIn.isHallStart(Uri.parse(url), hall())) {
+                view.stopLoading();
+                signInInBrowser(Uri.parse(url));
+            }
         }
 
         @Override
@@ -368,6 +383,32 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Not now", null)
                 .show();
         }
+    }
+
+    // ---- the sign-in -----------------------------------------------------------------------
+
+    /** Google will not sign a person in inside this window, so the hall's sign-in opens in the browser. */
+    private void signInInBrowser(Uri start) {
+        boolean opened = AppSignIn.begin(this, start, hall());
+        progress.setVisibility(View.GONE);
+        note.setText(opened ? R.string.signin_in_browser : R.string.signin_no_browser);
+        note.setVisibility(View.VISIBLE);
+        web.setVisibility(View.GONE);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeSignIn(intent);
+    }
+
+    private boolean takeSignIn(Intent intent) {
+        if (!AppSignIn.finish(this, intent, web)) {
+            return false;
+        }
+        note.setVisibility(View.GONE);
+        web.setVisibility(View.VISIBLE);
+        return true;
     }
 
     // ---- the menu --------------------------------------------------------------------------
