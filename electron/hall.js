@@ -64,8 +64,7 @@ function sameOrigin(a, b) {
 function awayPage(url, why, title) {
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   return `<!doctype html><meta charset="utf-8"><title>${esc(title)} — the hall is out of reach</title>
-<style>body{background:#0e0c09;color:#e8e0d0;font:16px/1.5 system-ui,sans-serif;padding:2.5rem;max-width:40rem}
-a{color:#cdbfa4}</style><h1>The hall is out of reach.</h1><p>${esc(why)}</p>
+<style>body{background:#0e0c09;color:#e8e0d0;font:16px/1.5 system-ui,sans-serif;padding:2.5rem;max-width:40rem}a{color:#cdbfa4} /* style-guard: allow — a data: page, no token sheet to read */</style><h1>The hall is out of reach.</h1><p>${esc(why)}</p>
 <p><a href="${esc(url)}">Try again</a></p>`;
 }
 
@@ -78,7 +77,7 @@ function openHallWindow(hall, { app, BrowserWindow, session, shell }, options) {
     callback(media.includes(permission) && sameOrigin(details.requestingUrl || wc.getURL(), hall.url));
   });
   const win = new BrowserWindow({
-    width: 1180, height: 820, title: hall.title, backgroundColor: '#0e0c09', autoHideMenuBar: true,
+    width: 1180, height: 820, title: hall.title, backgroundColor: '#0e0c09', autoHideMenuBar: true,   // style-guard: allow — the window's ground, before any page
     ...options,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
