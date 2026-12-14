@@ -10,6 +10,7 @@ import { createEventRoutine, deleteEventTrigger, describeEvent, listTriggerTypes
 import { setCheckins } from '../proactive.js';
 import { freeFor, upcoming } from '../managandr.js';
 import { fleetStatus } from '../fleet-status.js';
+import { myCalls } from '../my-calls.js';
 import { OrderError, checkOrder, sendOutCard, spawnFigure } from '../figures.js';
 import { createRoom, postToRoom } from './rooms.js';
 import type { ActivityKind } from '../types.js';
@@ -105,6 +106,14 @@ export const TOOLS: ToolDef[] = [
     activity: 'working',
     label: 'Reading the fleet',
     impl: async (_a, ctx) => ({ output: await fleetStatus(ctx.userId), summary: 'Read the fleet' }),
+  },
+  {
+    name: 'my_calls',
+    description: "Read what is waiting on the user: every open decision only they can make, with its options, the recommendation and what it blocks. Use it for 'what is waiting on me', 'what do you need from me' or 'my calls'. Read-only: it answers and changes nothing.",
+    parameters: obj({}),
+    activity: 'working',
+    label: 'Reading your calls',
+    impl: async (_a, ctx) => ({ output: myCalls(ctx.userId), summary: 'Read your calls' }),
   },
   {
     name: 'calendar_upcoming',

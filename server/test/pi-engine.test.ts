@@ -67,8 +67,8 @@ test('a pi bot answers through pi, draws its tool steps, resumes after a kill, a
     const first = argvLog(dir, bot.id)[0].argv as string[];
     for (const a of ['--mode', 'rpc', '-ne', '--agent-dir', '--session-dir', '--append-system-prompt']) assert.ok(first.includes(a), `pi is started with ${a}`);
     assert.ok(!first.includes('--session'), 'a new conversation opens no old session');
-    // the allowlist covers MCP tools too: the hall's read-only fleet tool is named, and no other hall tool
-    assert.deepEqual(first[first.indexOf('--tools') + 1].split(',').filter((t) => t.startsWith('mcp__')), ['mcp__hq__fleet_status']);
+    // the allowlist covers MCP tools too: the hall's read-only fleet and calls tools are named, and no other hall tool
+    assert.deepEqual(first[first.indexOf('--tools') + 1].split(',').filter((t) => t.startsWith('mcp__')), ['mcp__hq__fleet_status', 'mcp__hq__my_calls']);
     const mcp = JSON.parse(fs.readFileSync(path.join(dir, 'pi', bot.id, 'agent', 'mcp.json'), 'utf8'));
     assert.deepEqual(Object.keys(mcp.mcpServers), ['hq'], 'pi reaches the hall\'s own tools and no other server');
     assert.equal(fs.statSync(path.join(dir, 'pi', bot.id, 'agent', 'mcp.json')).mode & 0o777, 0o600);

@@ -135,6 +135,7 @@ export function Sidebar() {
       <div className="sidebar__scroll">
         <TasksIsland />
         <NornirIsland />
+        <Island view="calls" label="Your calls" glyph="tasks" note="decisions only you can make" />
         <Island view="fleet" label="Fleet board" glyph="tasks" note="room and work on every machine" />
         <Island view="hall" label="The house" glyph="clock" />
         <Island view="doors" label="Doors" glyph="gear" />
