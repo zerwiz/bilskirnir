@@ -103,6 +103,15 @@ ok('a refused model says why', byId('ollama')!.models.find((m) => m.id === 'qwen
 ok('a provider the list does not name is wholly refused', allowed('hermes') === '' && allowed('openai') === '');
 ok('the first allowed model leads a fresh install', (() => { const f = firstAllowed(d); return !!f && f.model === 'llama3.2:3b' || f?.model === 'rail-small'; })());
 
+// 5b · a fresh install follows the house's own choice, online before local, never "first on the rail"
+const fp = (id: string, local: boolean, models: string[], status: 'ok' | 'unreachable' = 'ok') => ({ id, name: id, baseUrl: `http://x/${id}`, local, status, sources: ['t'], models: models.map((m) => ({ id: m, allowed: true })) }) as any;
+const fake = { providers: [fp('llamacpp', true, ['apodex-1.0-mini', 'qwen4-a3b']), fp('opencode-go', false, ['deepseek-flash', 'deepseek-pro'])] } as any;
+ok('with no house word an online provider leads a local one', firstAllowed(fake)?.provider.id === 'opencode-go' && firstAllowed(fake)?.model === 'deepseek-flash');
+ok('the house word is the model, wherever it sorts', firstAllowed(fake, [{ provider: 'opencode-go', model: 'deepseek-pro' }])?.model === 'deepseek-pro');
+ok('a local house word names a rail by any llama name', firstAllowed(fake, [{ provider: 'llama-swap', model: 'qwen4-a3b' }])?.model === 'qwen4-a3b');
+ok('the online model first, the local one when it is not there', firstAllowed({ providers: [fake.providers[0], fp('opencode-go', false, ['x'], 'unreachable')] } as any, [{ provider: 'opencode-go', model: 'deepseek-flash' }, { provider: 'llama-swap', model: 'qwen4-a3b' }])?.model === 'qwen4-a3b');
+ok('a model the rail lists first is not picked for sorting first', firstAllowed({ providers: [fake.providers[0]] } as any, [{ provider: 'llama-swap', model: 'qwen4-a3b' }])?.model === 'qwen4-a3b');
+
 // 6–7 · choosing
 fs.writeFileSync(path.join(engine, 'config.yaml'), 'mcp_servers:\n  ymir:\n    command: python3\nhooks:\n  on_session_start: []\nmodel:\n  default: old\n');
 const r = await choose('primary', engine, { providerId: 'pirail', model: 'rail-small' }, baseOpts);

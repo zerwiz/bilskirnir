@@ -538,12 +538,61 @@ export async function detect(opts: DetectOptions = {}): Promise<Detection> {
 /** Models that cannot hold a conversation: never a fresh install's first pick. */
 const NOT_CHAT = /embed|rerank|whisper|tts|speech|moderation|dall-e|image|vision-only/i;
 
-/** The first model a user may choose: what a fresh install starts on. */
-export function firstAllowed(d: Detection): { provider: FoundProvider; model: string } | null {
-  for (const p of d.providers) {
-    if (p.status === 'unreachable' || p.status === 'needs-key') continue;
-    const m = p.models.find((x) => x.allowed && !NOT_CHAT.test(x.id));
-    if (m) return { provider: p, model: m.id };
+/**
+ * The house's own answer to "which model for the hall's first agent", asked of its one resolver
+ * (bin/model/agent-model.sh) when the pin is here: the agent row `bilskirnir` (else the fleet's default_model) is
+ * the model, and the row `bilskirnir-local` is the local one to fall back on. Nothing is named in this app: the
+ * operator's home config/agents*.yaml says it, per machine if need be (RULES/07). No door, no row, no answer.
+ */
+export function houseModels(env: NodeJS.ProcessEnv = process.env): { provider: string; model: string }[] {
+  if (env.BILSKIRNIR_AGENT_MODEL_DOOR === '') return [];
+  let door = env.BILSKIRNIR_AGENT_MODEL_DOOR || '';
+  if (!door) {
+    let dir = path.dirname(fileURLToPath(import.meta.url));
+    for (let i = 0; i < 8 && !door; i++) {
+      const c = path.join(dir, 'bin/model/agent-model.sh');
+      if (fs.existsSync(c)) door = c;
+      const up = path.dirname(dir);
+      if (up === dir) break;
+      dir = up;
+    }
+    for (const r of [env.YMIR_RUNTIME_DIR, path.join(env.HOME ?? os.homedir(), 'ymir-runtime')]) {
+      if (!door && r && fs.existsSync(path.join(r, 'bin/model/agent-model.sh'))) door = path.join(r, 'bin/model/agent-model.sh');
+    }
+  }
+  if (!door || !fs.existsSync(door)) return [];
+  const out: { provider: string; model: string }[] = [];
+  for (const agent of ['bilskirnir', 'bilskirnir-local']) {
+    const r = spawnSync('bash', [door, agent, '--plain'], { env, encoding: 'utf8', timeout: 20_000 });
+    const id = r.status === 0 ? (r.stdout ?? '').trim().split('\n').pop() ?? '' : '';
+    const slash = id.indexOf('/');
+    if (slash > 0 && !out.some((o) => `${o.provider}/${o.model}` === id)) out.push({ provider: id.slice(0, slash), model: id.slice(slash + 1) });
+  }
+  return out;
+}
+
+const LOCAL_NAME = /^(llama|llamacpp|llama\.cpp|llama-cpp|llama-swap)/i;
+
+/**
+ * The first model a user may choose: what a fresh install starts on. The house's own choice first, then its local
+ * one; failing both, an ONLINE provider before a local one (the model law), and never a model merely because it
+ * sorts first on a rail (that is how a fresh seat came to answer with the first name alphabetically).
+ */
+export function firstAllowed(d: Detection, house: { provider: string; model: string }[] = []): { provider: FoundProvider; model: string } | null {
+  const usable = (p: FoundProvider) => p.status !== 'unreachable' && p.status !== 'needs-key';
+  for (const h of house) {
+    for (const p of d.providers) {
+      if (!usable(p) || !(p.id === h.provider || (p.local && LOCAL_NAME.test(h.provider)))) continue;
+      const m = p.models.find((x) => x.id === h.model && x.allowed);
+      if (m) return { provider: p, model: m.id };
+    }
+  }
+  for (const wantLocal of [false, true]) {
+    for (const p of d.providers) {
+      if (!usable(p) || !!p.local !== wantLocal) continue;
+      const m = p.models.find((x) => x.allowed && !NOT_CHAT.test(x.id));
+      if (m) return { provider: p, model: m.id };
+    }
   }
   return null;
 }
@@ -613,7 +662,7 @@ async function main(argv: string[]) {
     }
     // 4 · a fresh install: the first allowed model the detector finds
     const d = await detect({ timeoutMs: 4000 });
-    const first = firstAllowed(d);
+    const first = firstAllowed(d, houseModels(env));
     if (!first) {
       say('no model found — open Settings › Models in the hall, or set BILSKIRNIR_MODEL');
       return 3;
