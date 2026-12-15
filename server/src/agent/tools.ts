@@ -18,6 +18,9 @@ import { browserStep, BROWSER_ACTIONS } from '../hands-browser.js';
 import { desktopStep, DESKTOP_ACTIONS, generationOf } from '../hands-desktop.js';
 import path from 'node:path';
 import { Cron } from 'croner';
+import * as docs from '../docs.js';
+import { DocError } from '../docs.js';
+import { viewerFor } from '../library.js';
 
 export interface ToolCtx {
   userId: string;
@@ -452,7 +455,95 @@ export const TOOLS: ToolDef[] = [
       return { output: `Asked the user to connect ${info.name}. Stop here; you'll be told when it's connected.`, endTurn: true };
     },
   },
+  // ---------- plan 452: documents and artifacts, edited together with the person while they watch ----------
+  {
+    name: 'doc_open',
+    description: "Open an existing document of the house in the person's Docs panel, by its Library path (for example home/hodd/docs/runbooks/android-apks.md, or a plan's path from the Library). They see it at once. Returns the doc's id and its text; edit it by that id with doc_edit.",
+    parameters: obj({ path: { type: 'string', description: 'A Library path: home/... or house/...' } }, ['path']),
+    activity: 'drafting_file',
+    label: 'Opening a document',
+    impl: async (a, ctx) => docResult(ctx, () => {
+      const u = db.prepare('SELECT email FROM users WHERE id=?').get(ctx.userId) as { email: string } | undefined;
+      const d = docs.openFromLibrary(ctx.userId, viewerFor(u?.email ?? ''), String(a.path ?? ''), botLabel(ctx));
+      return { output: JSON.stringify({ id: d.id, title: d.title, kind: d.kind, version: d.head, text: d.body }), summary: `Opened ${d.title}` };
+    }),
+  },
+  {
+    name: 'doc_create',
+    description: "Create a new document or artifact in the person's Docs panel and show it to them. kind is markdown (a document), html, svg, mermaid (a diagram), react (a component: export default function App() {...}), or code. Returns its id; change it later by that id with doc_edit. Each change becomes a version they can undo.",
+    parameters: obj({ title: { type: 'string' }, kind: { type: 'string', enum: [...docs.KINDS] }, body: { type: 'string', description: 'The whole first text' }, lang: { type: 'string', description: 'For kind code: the language' } }, ['title', 'kind', 'body']),
+    activity: 'drafting_file',
+    label: 'Creating a document',
+    impl: async (a, ctx) => docResult(ctx, () => {
+      const d = docs.create(ctx.userId, { title: String(a.title ?? ''), kind: a.kind, body: String(a.body ?? ''), lang: typeof a.lang === 'string' ? a.lang : null, by: botLabel(ctx) });
+      return { output: JSON.stringify({ id: d.id, title: d.title, kind: d.kind, version: d.head }), summary: `Created ${d.title}` };
+    }),
+  },
+  {
+    name: 'doc_read',
+    description: 'Read a document you made or opened, as it stands now (the person may have changed it). Read it before you edit it.',
+    parameters: obj({ id: { type: 'string' } }, ['id']),
+    activity: 'working',
+    label: 'Reading a document',
+    impl: async (a, ctx) => docResult(ctx, () => {
+      const d = docs.view(ctx.userId, String(a.id ?? ''));
+      return { output: JSON.stringify({ id: d.id, title: d.title, kind: d.kind, version: d.head, text: d.body }), summary: `Read ${d.title}` };
+    }),
+  },
+  {
+    name: 'doc_list',
+    description: "List the documents open in the person's Docs panel: id, title, kind and version.",
+    parameters: obj({}),
+    activity: 'working',
+    label: 'Listing documents',
+    impl: async (_a, ctx) => ({ output: JSON.stringify(docs.listDocs(ctx.userId).map((d) => ({ id: d.id, title: d.title, kind: d.kind, version: d.head }))), summary: 'Listed documents' }),
+  },
+  {
+    name: 'doc_edit',
+    description: "Change a document by its id; the person watches the change appear and can undo it. Use ONE of: find+replace (find must name exactly one place in the text; replace may be empty to delete), append (add at the end, or after the text in `after`), prepend, or body (replace everything; only for a full rewrite). Give a short `note` saying what you are doing, in plain words: it is shown beside the change. Make several small edits rather than one huge one.",
+    parameters: obj({ id: { type: 'string' }, find: { type: 'string' }, replace: { type: 'string' }, append: { type: 'string' }, after: { type: 'string' }, prepend: { type: 'string' }, body: { type: 'string' }, note: { type: 'string' } }, ['id']),
+    activity: 'drafting_file',
+    label: 'Editing a document',
+    impl: async (a, ctx) => docResult(ctx, () => {
+      const r = docs.edit(ctx.userId, String(a.id ?? ''), { find: a.find, replace: a.replace, append: a.append, prepend: a.prepend, body: a.body, after: a.after, note: a.note }, botLabel(ctx));
+      return { output: JSON.stringify({ ok: true, id: r.doc.id, version: r.version.n, changed: { from: r.version.from, removed: r.version.removed, inserted: r.version.inserted } }), summary: r.version.note || 'Edited a document' };
+    }),
+  },
+  {
+    name: 'doc_undo',
+    description: 'Undo the last change to a document (it becomes a new version that restores the one before). Use it when the person says "undo that".',
+    parameters: obj({ id: { type: 'string' } }, ['id']),
+    activity: 'working',
+    label: 'Undoing a change',
+    impl: async (a, ctx) => docResult(ctx, () => {
+      const d = docs.undo(ctx.userId, String(a.id ?? ''), botLabel(ctx));
+      return { output: JSON.stringify({ ok: true, id: d.id, version: d.head }), summary: 'Undid the last change' };
+    }),
+  },
+  {
+    name: 'doc_save',
+    description: "Save a document into the house (the home's docs or plans) when the person says save. A Markdown file gets a CHANGE LOG line. Only the operator saves; the vault and the repository are out of reach.",
+    parameters: obj({ id: { type: 'string' } }, ['id']),
+    activity: 'drafting_file',
+    label: 'Saving a document',
+    impl: async (a, ctx) => {
+      try {
+        const u = db.prepare('SELECT email, name FROM users WHERE id=?').get(ctx.userId) as { email: string; name: string } | undefined;
+        const r = await docs.save(ctx.userId, viewerFor(u?.email ?? ''), String(a.id ?? ''), u?.name || 'the operator');
+        return { output: JSON.stringify(r), summary: `Saved ${r.path}` };
+      } catch (e) { if (e instanceof DocError) return { output: `Not saved: ${e.message}`, summary: 'Could not save' }; throw e; }
+    },
+  },
 ];
+
+/** A doc tool's answer: a refusal is words the agent can act on, never a crash. */
+function docResult(_ctx: ToolCtx, f: () => ToolResult): ToolResult {
+  try { return f(); } catch (e) { if (e instanceof DocError) return { output: `Not done: ${e.message}`, summary: 'Could not change the document' }; throw e; }
+}
+function botLabel(ctx: ToolCtx): string {
+  const b = db.prepare('SELECT name FROM bots WHERE id=?').get(ctx.botId) as { name: string } | undefined;
+  return b?.name ?? 'agent';
+}
 
 export const toolMap = new Map(TOOLS.map((t) => [t.name, t]));
 
