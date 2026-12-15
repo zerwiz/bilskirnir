@@ -92,6 +92,17 @@ cannot speak, and they give no second screen.
 Where this sits: [ARCHITECTURE.md](ARCHITECTURE.md) · `house/desk.sh` · `house/desk/` · `server/src/desk-local.ts` ·
 `server/src/machine.ts` · the fix note `docs/fixes/bilskirnir/2026-11-12-the-hall-has-its-own-desk.md`.
 
+## Watching, full screen, taking control, and Vár driving
+
+The large view is a full page. *Full screen* fills the phone and leaves a small bar (voice, keyboard, Take control,
+exit); the call stays on. In Take control your taps, drags and typing (Enter and Backspace too) reach the screen, and a
+tap on a text field raises the phone's keyboard. With the voice on, Vár can look at, point at and use the computer:
+open apps, pages and files, click, type, scroll. A step that sends, deletes, pays, reaches outside or runs in a
+terminal waits for your yes (spoken, or the *Yes, do it* button). She never signs in. Her hands stop when you take the
+screen. The code is Rödd's computer-use core (`skydive-core/`), the same as Rödd's Skydive.
+
 ## CHANGE LOG
+
+- **2026-12-15** — sindri (errand bilskirnir-s-computer-fo), for Allfather Josef: added the section above. Source: Josef's asks via Kvasir; fix note `docs/fixes/bilskirnir/2026-12-15-the-computer-view-and-var-drives-it.md`.
 
 - **2026-11-12** — Written, and carried into main by the gathered batch; from here appended, never rewritten.

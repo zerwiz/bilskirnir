@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only (the test environment, runbook android-apks.md): the emulator reaches a hall on the build machine
+  over plain http at 10.0.2.2, so a debug APK may speak cleartext. The release manifest keeps
+  usesCleartextTraffic="false" and the shell still takes only an https address when one is typed.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:usesCleartextTraffic="true" tools:replace="android:usesCleartextTraffic" />
+</manifest>
