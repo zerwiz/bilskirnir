@@ -86,8 +86,13 @@ test('the Docs panel, in a real browser, on a wide screen and on a phone', { ski
       // an artifact keeps a value through the bridge (not the browser's own storage), and asks nothing it was not given
       const store = (await hall.call('POST', '/api/docs', { title: `Counter ${size.name}`, kind: 'html', body: '<button id="b">add</button><div id="r"></div><script>document.getElementById("b").onclick=function(){storage.set("n","7").then(function(){return storage.get("n")}).then(function(v){document.getElementById("r").textContent="stored "+v.value})}</script>' })).body;
       await page.locator('.docs__tab', { hasText: `Counter ${size.name}` }).click();
-      await frame.locator('#b').click();
-      await frame.locator('#r', { hasText: 'stored 7' }).waitFor({ timeout: 8000 });
+      // the click may land before the frame's own script has run: click until the answer comes back through the bridge
+      await page.waitForFunction(() => true);
+      for (let tries = 0; tries < 5; tries++) {
+        await frame.locator('#b').click();
+        if (await frame.locator('#r', { hasText: 'stored 7' }).waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
+      }
+      await frame.locator('#r', { hasText: 'stored 7' }).waitFor({ timeout: 2000 });
       assert.equal((await hall.call('GET', `/api/docs/${store.id}/kv?key=n`)).body.value, '7');
 
       // Mermaid and React artifacts draw
