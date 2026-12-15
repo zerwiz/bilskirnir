@@ -1,0 +1,26 @@
+/* meetings.css — Meetings. House cloth only: tokens, never a raw colour or a font name (tests/no-raw-style.sh).
+   Every control is at least 44 px tall; one column that fits a phone. */
+
+.meet-view { font-family: var(--ymir-font-body); }
+.meet-view .chat__rooms-btn { width: 44px; height: 44px; }
+.meet-view__title { font: 600 var(--ymir-s-title) var(--ymir-font-head); }
+.meet-view__count { margin-left: auto; font: 500 var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-quiet); white-space: nowrap; }
+.meet-quiet { color: var(--ymir-text-quiet); }
+.meet-error { margin: 0; color: var(--ymir-danger); background: var(--ymir-danger-dim); border-radius: var(--radius-sm); padding: var(--ymir-space-3); }
+
+.meet-send, .meet { background: var(--color-bg-elevated); border: 0.5px solid var(--color-border-secondary); border-radius: var(--radius-md); min-width: 0; overflow-wrap: anywhere; }
+.meet-send { padding: var(--ymir-space-4); display: flex; flex-direction: column; gap: var(--ymir-space-3); margin-bottom: var(--ymir-space-5); }
+.meet-send label { display: flex; flex-direction: column; gap: var(--ymir-space-1); color: var(--color-text-secondary); }
+.meet-send input[type="url"], .meet-send input[type="text"] { min-height: 44px; padding: var(--ymir-space-2) var(--ymir-space-3); border-radius: var(--radius-sm); border: 0.5px solid var(--color-border-secondary); background: var(--color-bg-tertiary); color: var(--color-text-primary); font: inherit; }
+.meet-send .meet-send__check { flex-direction: row; align-items: center; min-height: 44px; gap: var(--ymir-space-2); }
+.meet-btn { min-height: 44px; padding: var(--ymir-space-2) var(--ymir-space-4); border-radius: var(--radius-sm); border: 0.5px solid var(--color-border-secondary); background: var(--color-bg-tertiary); color: var(--color-text-primary); font: inherit; cursor: pointer; align-self: flex-start; }
+.meet-btn.is-primary { background: var(--color-primary); color: var(--color-bg-chrome); font-weight: 600; }
+.meet-btn:disabled { opacity: 0.5; cursor: default; }
+
+.meet-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ymir-space-3); }
+.meet__head { width: 100%; min-height: 56px; display: flex; flex-direction: column; gap: var(--ymir-space-1); padding: var(--ymir-space-3) var(--ymir-space-4); background: transparent; border: 0; color: var(--color-text-primary); font: inherit; text-align: left; cursor: pointer; }
+.meet__title { font: 600 var(--ymir-s-mono-l) var(--ymir-font-head); }
+.meet__meta { font: 500 var(--ymir-s-mono-s) var(--ymir-font-mono); color: var(--ymir-text-quiet); }
+.meet-detail { padding: 0 var(--ymir-space-4) var(--ymir-space-4); display: flex; flex-direction: column; gap: var(--ymir-space-3); }
+.meet-lines { margin: 0; padding-left: var(--ymir-space-5); display: flex; flex-direction: column; gap: var(--ymir-space-2); }
+.meet-transcript { margin: 0; white-space: pre-wrap; font: inherit; }
