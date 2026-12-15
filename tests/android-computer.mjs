@@ -103,7 +103,7 @@ await js(`new Promise((r) => { const t = setInterval(() => { if (document.queryS
 await sleep(1500);
 shot('a2-watch');
 const v = JSON.parse(await js(`JSON.stringify({ fixed: getComputedStyle(document.querySelector('.viewer')).position, w: document.querySelector('.viewer').getBoundingClientRect().width, iw: innerWidth, ih: innerHeight, h: document.querySelector('.viewer').getBoundingClientRect().height })`));
-ok(v.fixed === 'fixed' && v.w === v.iw && v.h === v.ih, 'in the app the view is a full page, not a card');
+ok(v.fixed === 'fixed' && Math.abs(v.w - v.iw) < 1.5 && Math.abs(v.h - v.ih) < 1.5, 'in the app the view is a full page, not a card');
 
 // ---- full screen, then Take control ----
 await tapText(/^Full screen$/);
@@ -147,8 +147,14 @@ ok(await cdp('document.getElementById("ent").textContent') === 'enter: 1', 'Ente
 shot('a5-typed');
 
 // ---- a link, then hand back ----
-const lnk = await phoneOf('#lnk');
+// the keyboard is still up, as it is for a person who has just typed: the link is tapped through it
+// the page moves while the keyboard animates: measure until two looks agree
+let lnk = await phoneOf('#lnk');
+for (let i = 0; i < 10; i++) { await sleep(500); const again = await phoneOf('#lnk'); const same = Math.abs(again.x - lnk.x) < 1 && Math.abs(again.y - lnk.y) < 1; lnk = again; if (same) break; }
+if (process.env.DEBUG_TAP) await js(`window.__rects = []; for (const t of ['touchstart', 'touchend', 'click']) document.addEventListener(t, () => window.__rects.push([t, JSON.stringify(document.querySelector('.screen__canvas canvas').getBoundingClientRect().toJSON()), document.activeElement && document.activeElement.className, innerHeight]), true);`);
 await touch(lnk.x - 30, lnk.y);
+if (process.env.DEBUG_TAP) console.log('rects', await js('JSON.stringify(window.__rects)'));
+if (process.env.DEBUG_TAP) console.log('tap', lnk.x - 30, lnk.y, 'remote pointer', execFileSync('docker', ['exec', '-e', 'DISPLAY=:100', 'bilskirnir-desk-sindri', 'xdotool', 'getmouselocation'], { encoding: 'utf8' }).trim());
 await sleep(2200);
 ok(!!(await pages()).find((p) => /page2/.test(p.url)), 'a tap on a link opens its page');
 await tapText(/Hand back/);
@@ -157,7 +163,8 @@ ok(await js(`!document.querySelector('.screen.is-driving')`), 'Hand back: the sc
 shot('a6-back');
 
 // ---- the log must be clean ----
-const log = adb('logcat', '-d', '-b', 'crash,main', '*:E');
+let log = '';
+try { log = adb('logcat', '-d', '-b', 'crash,main', '*:E'); } catch { ok(false, 'the emulator answered logcat'); }
 const bad = log.split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime|ANR in|Renderer.*crash|chromium.*(crash|gone)/i.test(l));
 ok(!bad.length, `logcat is clean${bad.length ? `: ${bad[0].slice(0, 120)}` : ''}`);
 ws.close();

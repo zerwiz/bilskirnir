@@ -110,8 +110,10 @@ export function ComputerScreen({ bot, variant, initialMode = 'watch', hint, paus
       rfb.scaleViewport = true;
       rfb.resizeSession = false;
       rfb.background = 'transparent';
-      rfb.focusOnClick = mode === 'control';
-      rfb.addEventListener('connect', () => { if (!disposed) { hadFrame.current = true; setConn('connected'); if (mode === 'control') rfb?.focus(); } });
+      // On a touch screen the keyboard field keeps the focus (noVNC taking it would drop the phone keyboard, and the
+      // page would change size between a finger going down and coming up); a mouse and keyboard focus the canvas.
+      rfb.focusOnClick = mode === 'control' && !matchMedia('(pointer: coarse)').matches;
+      rfb.addEventListener('connect', () => { if (!disposed) { hadFrame.current = true; setConn('connected'); if (mode === 'control' && !matchMedia('(pointer: coarse)').matches) rfb?.focus(); } });
       rfb.addEventListener('disconnect', (e) => { if (!disposed) setConn((e as CustomEvent<{ clean: boolean }>).detail?.clean ? 'disconnected' : 'error'); });
       rfb.addEventListener('securityfailure', () => { if (!disposed) setConn('error'); });
       rfbRef.current = rfb;
@@ -167,7 +169,14 @@ export function ComputerScreen({ bot, variant, initialMode = 'watch', hint, paus
     reseat();
     t.focus({ preventScroll: true });
   }, [reseat]);
-  const closeKeyboard = useCallback(() => { kbdRef.current?.blur(); }, []);
+  const closeKeyboard = useCallback(() => {
+    const t = kbdRef.current;
+    if (!t) return;
+    // a read-only field cannot hold the phone keyboard, so blurring it puts the keyboard away on every Android
+    t.readOnly = true;
+    t.blur();
+    window.setTimeout(() => { t.readOnly = false; }, 150);
+  }, []);
 
   useEffect(() => {
     const t = kbdRef.current;
@@ -213,14 +222,33 @@ export function ComputerScreen({ bot, variant, initialMode = 'watch', hint, paus
     };
   }, [press, reseat]);
 
+  // While the phone keyboard is up, a finger on the picture must not make the browser drop it: the page would change size
+  // between the finger going down and coming up, and the tap would land somewhere else. Cancelling the touch's own
+  // default stops that; noVNC still sees the touch and sends the tap.
+  useEffect(() => {
+    const view = frameRef.current?.querySelector('.screen__view');
+    if (!view) return;
+    const hold = (e: Event) => { if (document.activeElement === kbdRef.current && e.cancelable) e.preventDefault(); };
+    view.addEventListener('touchstart', hold, { passive: false });
+    return () => view.removeEventListener('touchstart', hold);
+  }, []);
+
   // A tap on the screen that lands in a text field raises the keyboard, as it would on any phone.
-  const onViewDown = (e: ReactPointerEvent) => { downAt.current = { x: e.clientX, y: e.clientY }; };
+  const onViewDown = (e: ReactPointerEvent) => {
+    downAt.current = { x: e.clientX, y: e.clientY };
+    // A finger on the picture must not take the focus from the keyboard field: that would hide the phone keyboard
+    // and move the page under the finger. (The touch itself still reaches noVNC, which works from touch events.)
+    if (e.pointerType === 'touch' && kbdRef.current === document.activeElement) e.preventDefault();
+  };
   const onViewUp = (e: ReactPointerEvent) => {
     const from = downAt.current;
     downAt.current = null;
     if (mode !== 'control' || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 12) return;
     window.setTimeout(() => {
-      api.screenEditable(bot.id).then((r) => { if (r.editable && modeRef.current === 'control') openKeyboard(); }).catch(() => {});
+      api.screenEditable(bot.id).then((r) => {
+        if (modeRef.current !== 'control') return;
+        if (r.editable) openKeyboard(); else closeKeyboard();   // a tap on a link or a button puts the keyboard away
+      }).catch(() => {});
     }, FOCUS_ASK_DELAY_MS);
   };
 
@@ -461,7 +489,6 @@ export function ComputerViewer() {
   // A phone turned on its side has no room for a header: the screen fills it, as if full screen had been tapped.
   const [landscape, setLandscape] = useState(() => matchMedia('(orientation: landscape) and (max-height: 520px)').matches);
   const [leftLandscape, setLeftLandscape] = useState(false);
-  const [box, setBox] = useState<{ h: number; top: number } | null>(null);
   const botId = bot?.id;
   const full = userFull || (landscape && !leftLandscape);
 
@@ -472,15 +499,24 @@ export function ComputerViewer() {
     return () => q.removeEventListener('change', on);
   }, []);
 
-  // The phone's keyboard covers the lower part of the page: the viewer takes only what is left above it.
+  // The phone keyboard must never move the picture: a finger that goes down on it and comes up after the keyboard has
+  // gone would land somewhere else. So the page keeps the height it had with no keyboard, the picture stays at the top,
+  // and only the bar is lifted above the keyboard (a WebView that resizes its window already does that; a browser that
+  // only covers the page is lifted by how much of it the keyboard covers).
+  const [base, setBase] = useState(() => window.innerHeight);
+  const [seen, setSeen] = useState(() => window.innerHeight);   // where the visible page ends, from the top
   useEffect(() => {
     const vv = window.visualViewport;
-    if (!vv) return;
-    const on = () => setBox(vv.height < window.innerHeight - 80 ? { h: vv.height, top: vv.offsetTop } : null);
+    const on = () => {
+      const bottom = Math.round(vv ? vv.height + vv.offsetTop : window.innerHeight);
+      setSeen(bottom);
+      setBase((h) => (!document.querySelector('.screen.has-kbd') ? Math.max(window.innerHeight, bottom) : Math.max(h, window.innerHeight)));
+    };
     on();
-    vv.addEventListener('resize', on);
-    vv.addEventListener('scroll', on);
-    return () => { vv.removeEventListener('resize', on); vv.removeEventListener('scroll', on); };
+    window.addEventListener('resize', on);
+    vv?.addEventListener('resize', on);
+    vv?.addEventListener('scroll', on);
+    return () => { window.removeEventListener('resize', on); vv?.removeEventListener('resize', on); vv?.removeEventListener('scroll', on); };
   }, []);
 
   const setFull = useCallback((on: boolean) => {
@@ -522,7 +558,7 @@ export function ComputerViewer() {
 
   if (!bot) return null;
 
-  const rootStyle = { ...botVars(bot.avatarColor), ...(box ? { height: `${box.h}px`, top: `${box.top}px`, bottom: 'auto' } : {}) } as CSSProperties;
+  const rootStyle = { ...botVars(bot.avatarColor), height: `${base}px`, ['--kbd-lift' as string]: `${Math.max(0, base - seen)}px` } as CSSProperties;
 
   return (
     <div className={`viewer${full ? ' is-full' : ''}`} role="dialog" aria-modal="true" aria-label={`${bot.name}’s computer`} style={rootStyle}>

@@ -134,3 +134,20 @@
 }
 
 .screen__mark-head { fill: var(--cv-ffc53d); }
+
+/* the report button floats at the right edge of every page; over the computer view it would sit on the screen */
+body:has(.viewer) .rp-float { display: none; }
+
+/* the picture stays where it is while the phone keyboard comes and goes; the bar floats above the keyboard instead */
+.viewer__stage { align-items: flex-start; }
+.screen--stage { align-items: flex-start; }
+.screen.has-kbd .screen__chin, .viewer.is-full .screen__chin {
+  position: fixed; left: 50%; bottom: calc(10px + var(--kbd-lift, 0px)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 16px); height: 48px; padding: 0 6px 0 14px; gap: 8px; z-index: 5;
+  border-radius: 999px; background: var(--cv-1c1c1eeb); color: var(--cv-ffffff);
+  box-shadow: 0 8px 28px var(--cv-00000080);
+}
+.screen.has-kbd .screen__chin-text { display: none; }
+.screen.has-kbd .screen__keys { position: fixed; bottom: calc(68px + var(--kbd-lift, 0px)); }
+.screen.has-kbd .screen__ask, .viewer.is-full .screen__ask { position: fixed; bottom: calc(68px + var(--kbd-lift, 0px)); }
+.viewer.is-full .screen__chin { bottom: calc(10px + env(safe-area-inset-bottom) + var(--kbd-lift, 0px)); }
