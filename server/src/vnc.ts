@@ -1,3 +1,5 @@
+import { holdControl } from './control.js';
+import { skydiveYield } from './skydive-desk.js';
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { db } from './db.js';
@@ -158,7 +160,10 @@ async function relay(client: WebSocket, userId: string, botId: string, mode: 'wa
     const fwd = mode === 'watch' ? filter.feed(Buffer.from(data)) : Buffer.from(data);
     if (fwd.length && upstream?.readyState === WebSocket.OPEN) upstream.send(fwd);
   });
-  client.on('close', () => { viewerClosed(userId); fromClient.close(new Error('client closed')); try { upstream?.close(); } catch { /* */ } });
+  // Take control: the person holds this screen, so the agent's hands stand still and any step under way stops.
+  const release = mode === 'control' ? holdControl(botId) : null;
+  if (release) skydiveYield(botId).catch(() => {});
+  client.on('close', () => { release?.(); viewerClosed(userId); fromClient.close(new Error('client closed')); try { upstream?.close(); } catch { /* */ } });
   viewerOpened(userId); // keeps the computer awake while someone is watching (see idle.ts)
 
   try {

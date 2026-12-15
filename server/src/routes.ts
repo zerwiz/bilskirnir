@@ -21,6 +21,7 @@ import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
 import { voiceApi } from './voice.js';
+import { skydiveAnswer, skydiveState, skydiveYield } from './skydive-desk.js';
 import { AGENT_TOOLSETS, PLAIN_TOOLSETS, askedTools } from './lib/walls.js';
 import { isDirectLocal } from './lib/local.js';
 import type { AvatarColor, AvatarShape, Toolkit } from './types.js';
@@ -490,6 +491,24 @@ api.post('/computer/ensure', (c) => {
 api.post('/computer/suspend', async (c) => {
   await suspendComputer(c.get('user').id);
   return c.json({ computer: computerState(c.get('user').id) });
+});
+
+// Vár's computer use (skydive-core): what it is doing, his click on "Yes, do it" / "No", and "Stop".
+api.get('/bots/:id/skydive', (c) => {
+  const b = ownBot(c.get('user').id, c.req.param('id'));
+  return b ? c.json(skydiveState(b.id)) : c.json({ error: 'not found' }, 404);
+});
+api.post('/bots/:id/skydive/answer', async (c) => {
+  const b = ownBot(c.get('user').id, c.req.param('id'));
+  if (!b) return c.json({ error: 'not found' }, 404);
+  const { yes } = await c.req.json<{ yes?: boolean }>().catch(() => ({} as { yes?: boolean }));
+  return c.json(await skydiveAnswer(b.id, yes === true));
+});
+api.post('/bots/:id/skydive/stop', async (c) => {
+  const b = ownBot(c.get('user').id, c.req.param('id'));
+  if (!b) return c.json({ error: 'not found' }, 404);
+  await skydiveYield(b.id);
+  return c.json(skydiveState(b.id));
 });
 
 api.get('/bots/:id/screenshot', async (c) => {

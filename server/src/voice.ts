@@ -25,6 +25,7 @@ import type { ActivityKind, EventBody, MessageBody, RowBody, VoiceCallRecord, Vo
 import { listMemories } from './engine-memory.js';
 import { fleetLine, fleetStatus } from './fleet-status.js';
 import { myCalls } from './my-calls.js';
+import { SKYDIVE_TOOL_DEFS, SKYDIVE_TOOL_NAMES, skydiveHeard, skydiveTool } from './skydive-desk.js';
 import { HOUSE_REALTIME_PATH, house, houseStatus, houseVoices, isKokoroVoice, kokoroSpeak, realtimeStatus, whisperTranscribe } from './voice-house.js';
 
 export const voiceApi = new Hono<AuthVars>();
@@ -186,6 +187,8 @@ export const VOICE_TOOLS = [
     description: 'Read the fleet right now: each machine up or silent (and why), its load, memory and GPU, what its agents are doing and waiting for, and what is waiting on the user. Use it for any question about the fleet, the machines, the agents or what is happening. Read-only.',
     parameters: obj({}),
   },
+  // Vár's computer: the same tools, words and walls as Rödd's Skydive (skydive-core/ is Rödd's, byte for byte)
+  ...SKYDIVE_TOOL_DEFS,
   {
     type: 'function', name: 'end_the_call',
     description: 'Hang up. Use when the user says goodbye or asks to end the call. Say a short goodbye first.',
@@ -226,10 +229,16 @@ no notes about it, without calling it.
 # Your computer
 You have your own computer: a desktop screen with your own browser, on the computer the team shares. It is yours, it is
 real, and ${firstName} may be watching it live right now in the app while you talk, seeing your mouse move. Never say
-you have no computer, cannot see a screen or cannot use one. When ${firstName} asks you to do something on your computer
-(open a site, read a page, check mail in the browser, click, fill a form), call send_task and say what to do on your
-screen; your hands do it there, where ${firstName} can watch. If they ask what is on your screen, use peek_activity and
-say it in a sentence.
+you have no computer, cannot see a screen or cannot use one. You drive it yourself, like a person at a computer:
+- screen_look answers a question about what is on it; screen_point draws a box or arrow on the thing asked for.
+- screen_do does what ${firstName} asks, one visible step at a time: open an app, bring a window forward, open a page in a
+  browser tab, open a file, click, type, scroll. Use it only when they ask you to do something ("open the calendar",
+  "search for it", "do it"); to show where, use screen_point.
+- A step that sends, deletes, pays, reaches outside or runs in a terminal waits for ${firstName}'s own yes. Say the step
+  in a sentence and ask. Only when they really say yes, call screen_confirm. Never answer for them, and never sign in.
+- screen_stop clears the drawing and stops at once, whenever they say stop.
+Longer work (research, many pages, a task that takes minutes) still goes to send_task. If they ask what is on your screen,
+use screen_look.
 
 # Keeping the call flowing
 - Open with a short, warm greeting${firstName !== 'the user' ? ` using their name` : ''}, then let them talk.
@@ -455,6 +464,12 @@ voiceApi.post('/tool', async (c) => {
   const a = args && typeof args === 'object' ? args : {};
   const call = callId ? calls.get(callId) : undefined;
 
+  // her computer: the look, the point, the do-it and the stop, through Rödd's core (walls and the yes are its own)
+  if (SKYDIVE_TOOL_NAMES.includes(name)) {
+    try { return c.json(await skydiveTool(user.id, bot.id, name, a)); }
+    catch (e: any) { return c.json({ output: `I could not use the computer: ${String(e?.message ?? e).slice(0, 200)}` }); }
+  }
+
   switch (name) {
     case 'send_task': {
       const request = String(a.request ?? '').trim();
@@ -549,6 +564,8 @@ voiceApi.post('/line', async (c) => {
   const call = calls.get(callId);
   if (!call || call.botId !== bot.id) return c.json({ error: 'no such call' }, 404);
   if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string' || !text.trim()) return c.json({ error: 'empty' }, 400);
+  // his own words are the only thing that can say yes, no or stop to the computer (never the model's)
+  if (role === 'user') skydiveHeard(bot.id, text).catch(() => {});
   const said = role === 'assistant' ? stripControlMarkup(text).trim() : text.trim();
   if (!said) return c.json({ ok: true, empty: true });
   appendRow(bot.id, 'message', { type: 'message', role, text: clip(said, 2000), from: { kind: 'voice', id: callId, name: 'Voice call' } });
