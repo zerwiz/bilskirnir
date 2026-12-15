@@ -17,4 +17,5 @@ jobs:
       - run: bash tests/style-guard.sh
       - run: bash tests/house-parts.sh
       - run: bash tests/android-app.sh
+      - run: node tests/hall.test.mjs
       - run: node tests/calls-fixture.test.mjs

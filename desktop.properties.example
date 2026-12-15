@@ -1,0 +1,5 @@
+# The hall window (electron/hall.js). Copy to ~/.config/bilskirnir/desktop.properties; the real address stays private.
+# Without this file Bilskirnir raises its own server and opens that.
+hallUrl=https://bilskirnir.example.org/
+# The hall's sign-in page, which offers a password beside Google. Leave empty to take the gate's own redirect.
+hallLoginUrl=https://auth.example.org/
