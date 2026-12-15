@@ -21,6 +21,7 @@ import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
 import { voiceApi } from './voice.js';
+import { editableFocused } from './screen-focus.js';
 import { skydiveAnswer, skydiveState, skydiveYield } from './skydive-desk.js';
 import { AGENT_TOOLSETS, PLAIN_TOOLSETS, askedTools } from './lib/walls.js';
 import { isDirectLocal } from './lib/local.js';
@@ -509,6 +510,15 @@ api.post('/bots/:id/skydive/stop', async (c) => {
   if (!b) return c.json({ error: 'not found' }, 404);
   await skydiveYield(b.id);
   return c.json(skydiveState(b.id));
+});
+
+// After a tap in Take control: is a text field focused on her screen? (the phone raises its keyboard if so)
+api.get('/bots/:id/screen/editable', async (c) => {
+  const user = c.get('user');
+  const b = ownBot(user.id, c.req.param('id'));
+  if (!b) return c.json({ error: 'not found' }, 404);
+  const scr = db.prepare('SELECT screen_id FROM screens WHERE bot_id=?').get(b.id) as any;
+  return c.json({ editable: scr ? await editableFocused(scr.screen_id) : false });
 });
 
 api.get('/bots/:id/screenshot', async (c) => {

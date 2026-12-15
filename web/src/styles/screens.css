@@ -133,8 +133,8 @@ html, body { overscroll-behavior: none; }
 }
 
 /* the viewer's voice: talk to the agent while watching her computer */
-.viewer__voice-group{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:12px}
-.viewer__voice{appearance:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;margin-left:auto;margin-right:12px}
+.viewer__voice-group{display:flex;align-items:center;gap:8px}
+.viewer__voice{appearance:none;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
 .viewer__voice-group .viewer__voice{margin:0}
 .viewer__voice:hover{background:rgba(255,255,255,.18)}
 .viewer__voice.is-start{border-color:#3ecf8e;color:#c8f5dc}

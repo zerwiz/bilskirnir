@@ -41,6 +41,10 @@ interface State {
   viewerMode: 'watch' | 'control';
   /** One line shown under the large computer view while the person is driving (e.g. a sign-in to finish). */
   viewerHint: string | null;
+  /** The large view fills the whole screen (the phone's own full screen: a bar floats, the voice stays on). */
+  viewerFull: boolean;
+  /** Vár's computer use, per agent: on, busy, waiting for a yes, and what she is drawing. */
+  skydive: Record<string, SkydiveView>;
 
   checkAuth(): Promise<void>;
   loadBots(): Promise<void>;
@@ -62,6 +66,13 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v); } ca
 /** The width at which the details stop being a third column and become an overlay (shell.css). */
 export const WIDE_QUERY = '(min-width: 1181px)';
 export const isWide = () => { try { return window.matchMedia(WIDE_QUERY).matches; } catch { return true; } };
+
+/** A mark Vár draws on her screen: coordinates are 0..1000 of the picture. */
+export type SkydiveMark =
+  | { type: 'box'; x1: number; y1: number; x2: number; y2: number; label?: string }
+  | { type: 'arrow'; x1: number; y1: number; x2: number; y2: number; label?: string }
+  | { type: 'label'; x: number; y: number; text: string };
+export interface SkydiveView { on: boolean; busy: boolean; asking: boolean; ask: string; marks: SkydiveMark[] }
 
 export const useStore = create<State>((set, get) => ({
   user: null,
@@ -88,6 +99,8 @@ export const useStore = create<State>((set, get) => ({
   viewerOpen: false,
   viewerMode: 'watch',
   viewerHint: null,
+  viewerFull: false,
+  skydive: {},
 
   async checkAuth() {
     try {
@@ -189,6 +202,9 @@ export const useStore = create<State>((set, get) => ({
         return;
       case 'routines':
         if (s.routines[ev.botId] || ev.botId === s.selectedBotId) s.loadRoutines(ev.botId).catch(console.error);
+        return;
+      case 'skydive':
+        set((st) => ({ skydive: { ...st.skydive, [ev.botId]: { on: ev.on, busy: ev.busy, asking: ev.asking, ask: ev.ask, marks: ev.marks as SkydiveMark[] } } }));
         return;
       case 'hands':
         set((st) => ({ handsVersion: { ...st.handsVersion, [ev.botId]: (st.handsVersion[ev.botId] ?? 0) + 1 } }));
