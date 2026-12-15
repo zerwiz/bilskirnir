@@ -98,7 +98,7 @@ if ! "$EMU" -list-avds | grep -qx "$AVD"; then
   echo no | "$AVDM" create avd -n "$AVD" -k "$PKG" -d pixel_5 --force >> "$LOG" 2>&1 || fail "emulator" "could not create the AVD from $PKG"
 fi
 "$ADB" start-server >> "$LOG" 2>&1
-( "$EMU" -avd "$AVD" -port "$EMU_PORT" -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu swiftshader_indirect -no-metrics -accel on > "$OUT/emulator.log" 2>&1 ) &
+( "$EMU" -avd "$AVD" -port "$EMU_PORT" -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu "${GATE_GPU:-swangle_indirect}" -no-metrics -accel on > "$OUT/emulator.log" 2>&1 ) &
 pids+=($!)
 T0=$SECONDS
 "$ADB" -s "$SERIAL" wait-for-device
@@ -126,7 +126,7 @@ set +e
 ( cd "$ROOT/server" && HALL="http://127.0.0.1:$PORT" CDP="http://127.0.0.1:9444" SECRET=gate-secret OUT="$OUT" node --import tsx "$ROOT/tests/android/gate.mjs" ) 2>&1 | tee -a "$LOG" > "$TMPD/gate.out"
 GATE=${PIPESTATUS[0]}
 set -e
-while IFS= read -r l; do case "$l" in "gate:"*) IFS='|' read -r _ a b c <<<"$l"; step "$a" "$b" "$c";; esac; done < "$TMPD/gate.out"
+while IFS= read -r l; do case "$l" in "gate:"*) l="${l#gate:}"; IFS='|' read -r a b c <<<"$l"; step "$a" "$b" "$c";; esac; done < "$TMPD/gate.out"
 [ "$GATE" = 0 ] || fail "page" "the page checks failed (see gate.log)"
 
 # 6. logcat
