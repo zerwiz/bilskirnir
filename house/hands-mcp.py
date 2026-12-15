@@ -6,7 +6,7 @@ loopback, default :8891) serves every voice tool — mail (read-only), calendar,
 todo ledger, Trello, the seats, the arm, plans, drafts — through `voice_tools.execute_tool`, with
 the same gates, confirm steps and refusals everywhere. This door does not re-implement one of them:
 it lists the toolbox's tools as MCP tools and forwards each call, so a Hermes agent in Bilskirnir
-holds exactly the hands Nanna holds in Rödd. A tool the toolbox refuses is refused here in the
+holds exactly the hands Vár holds in Rödd. A tool the toolbox refuses is refused here in the
 toolbox's own words.
 
     python3 apps/bilskirnir/house/hands-mcp.py          (stdio; Hermes starts it from its config)

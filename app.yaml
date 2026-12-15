@@ -14,7 +14,7 @@ config_dir: ${BILSKIRNIR_DATA_HOME:-$YMIR_HOME/bilskirnir}
 ymir:
   min_version: ""
   doors:
-    - { name: home, need: optional }          # the operator's name and the seat roster, for Nanna's soul
+    - { name: home, need: optional }          # the operator's name and the seat roster, for Vár's soul
     - { name: voice, need: optional }         # bin/voice/voice-door.sh: the house voice
     - { name: mcp, need: optional }           # the Ymir MCP door and the record doors (well, skuld, bolthorn)
     - { name: model-catalog, need: optional }

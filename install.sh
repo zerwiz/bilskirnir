@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install.sh — build this release of the hall in place (the app contract; Ymir's bin/apps/apps.sh runs it).
 #
-#   install.sh          setup.sh (the data home linked, Nanna's soul rendered from the home, the managed .env
+#   install.sh          setup.sh (the data home linked, Vár's soul rendered from the home, the managed .env
 #                       block, dependencies from the lock file) without the launcher, then the web face and the
 #                       server built (web/dist, server/dist) so no start pays a build
 #   install.sh --check  change nothing; exit 1 naming what is not right

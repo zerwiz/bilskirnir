@@ -106,4 +106,4 @@ mark's bronze on stone when drawn; the files themselves are unchanged.
 | Jörð | mountains | Lorc |
 | Frigg | sewing-needle | Lorc |
 | Andhrímnir | cauldron | Lorc |
-| Nanna | flowers | Lorc |
+| Vár | flowers | Lorc |

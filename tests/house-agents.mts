@@ -57,7 +57,7 @@ ok('the house toolsets (todo, cronjob, file…) are on', ['todo', 'cronjob', 'fi
 const s = soulOf('bot_new');
 ok('its soul names its own name and role', s.includes('You are Scout — Market researcher in Bilskirnir'));
 ok('house and operator come from the home', s.includes('Testhouse') && s.includes('Allfather Tester') && s.includes(home));
-ok('no seat name is hard-coded in it', !/Nanna|\{\{/.test(s));
+ok('no seat name is hard-coded in it', !/Nanna|Vár|\{\{/.test(s));
 ok('the description the user gave is kept', s.includes('Looks into markets.'));
 
 // 3

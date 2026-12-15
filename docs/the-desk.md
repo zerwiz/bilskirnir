@@ -4,7 +4,7 @@ Every agent in Bilskirnir has a screen: a small Linux desktop with a browser, wh
 agent's room and take over when it is stuck. Bot HQ rented that computer from Orgo. The desk is the house's
 own: one container on this machine, one screen per agent, nothing paid and nothing in the cloud.
 
-![The hall with Nanna's desk live in her room](img/desk/2-after-live.jpg)
+![The hall with Vár's desk live in her room](img/desk/2-after-live.jpg)
 
 ## What you need
 
@@ -30,7 +30,7 @@ The app wakes the desk on its own, too: when the panel finds it stopped, it runs
 flowchart LR
   B[Your browser<br/>noVNC in the room] -- "websocket, no password" --> S[Bilskirnir server<br/>server/src/vnc.ts]
   S -- "RFB + VNC password<br/>127.0.0.1:5990+" --> X[The desk container<br/>one Xvnc per screen]
-  H[Nanna's Hermes] -- "DevTools<br/>127.0.0.1:9299" --> C[Chrome on her screen :99]
+  H[Vár's Hermes] -- "DevTools<br/>127.0.0.1:9299" --> C[Chrome on her screen :99]
   S -- "docker exec" --> X
   X --- C
 ```
@@ -84,7 +84,7 @@ cannot speak, and they give no second screen.
 
 | You see | Do this |
 |---|---|
-| "Couldn't wake Nanna's computer" with a desk message | Run `apps/bilskirnir/house/desk.sh status`; then `up`. |
+| "Couldn't wake Vár's computer" with a desk message | Run `apps/bilskirnir/house/desk.sh status`; then `up`. |
 | `container=no-engine` | No container engine answers: start `docker`, or set `DOCKER`. |
 | The screen is black or says it disconnected | `docker exec bilskirnir-desk desk-screen list` shows the running screens; `docker logs bilskirnir-desk` shows why one stopped. |
 | The agent says it has no browser | `apps/bilskirnir/setup.sh --check` must print "agent's browser drives her desk"; re-run `setup.sh` and restart her Hermes gateway. |

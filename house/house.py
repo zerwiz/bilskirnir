@@ -14,7 +14,7 @@ the app (server/src/engine.ts) are dressed by this one file, so the two can neve
 
 Settings (RULES/07), each with one documented default:
   YMIR_HOME, YMIR_HOST, YMIR_RUNTIME_DIR, BILSKIRNIR_MCP_GATEWAY, BILSKIRNIR_SESSION_HOOK — as in setup.sh.
-Names are read from the home (hodd/identity/seats.yaml, operator.yaml); nothing is hard-coded but Nanna,
+Names are read from the home (hodd/identity/seats.yaml, operator.yaml); nothing is hard-coded but Vár,
 Ymir's own assistant, shipped with the app (RULES/44).
 """
 import argparse, json, os, socket, sys
@@ -57,7 +57,7 @@ def names():
     if asst.get('name'):
         name, role = asst['name'], asst.get('role') or 'the one who answers'
     else:
-        name, role = 'Nanna', 'the one who answers'
+        name, role = 'Vár', 'the one who answers'
     return {
         'name': name or 'unnamed',
         'role': role,
@@ -97,7 +97,7 @@ def soul(name, role, description='', existing=None, full=False):
 
 def merge_config(existing_text, rendered_text):
     """Plan 275: an update refreshes the house's parts and keeps what the user added (2026-11-12, his word:
-    "are the agents that get set in Nanna, and all updates in Bilskirnir, staying if users make changes?").
+    "are the agents that get set in Vár, and all updates in Bilskirnir, staying if users make changes?").
     The rendered config wins for every key it sets; a top-level key only the user set is kept; a tool server the
     user added is kept beside the house's; toolsets are the union, the house's first."""
     import yaml
@@ -159,7 +159,7 @@ def parts(browser='', only=None):
     mcp = {'ymir': {'command': 'python3', 'args': [os.path.join(r, 'bin/mcp/ymir-mcp.py')], 'enabled': True}}
     for d in ('well', 'skuld', 'bolthorn'):
         mcp[d] = {'url': '%s/mcp/%s' % (gw, d), 'enabled': True}
-    # the house's hands — Rödd's toolbox through one door, so every agent holds the hands Nanna holds
+    # the house's hands — Rödd's toolbox through one door, so every agent holds the hands Vár holds
     # (the long timeout: a call that changes something waits for the user's tap in the hall)
     mcp['house'] = {'command': 'python3', 'args': [os.path.join(APP, 'house', 'hands-mcp.py')], 'enabled': True,
                     'timeout': 1800}

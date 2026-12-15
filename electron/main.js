@@ -4,7 +4,7 @@
 // every other Ymir app has: a window of its own in the launcher, the bronze Ymir mark, the stable
 // title "Bilskirnir", one process to open and close.
 //
-// It does NOT raise the server or Nanna's gateway. That is start.sh's business, in the one order
+// It does NOT raise the server or Vár's gateway. That is start.sh's business, in the one order
 // that works (gateway → server → window). A window that claimed to host a hall it did not raise
 // would be a lie told in pixels — so when the hall does not answer, the window says so in a
 // sentence and names the command that raises it.

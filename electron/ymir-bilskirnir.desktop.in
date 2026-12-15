@@ -8,6 +8,6 @@ Exec=__YMIR_APP__ bilskirnir
 Icon=ymir-bilskirnir
 Terminal=false
 Categories=Office;
-Keywords=hall;agents;business;ymir;bilskirnir;nanna;
+Keywords=hall;agents;business;ymir;bilskirnir;var;vár;
 StartupWMClass=ymir-bilskirnir
 StartupNotify=true

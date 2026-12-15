@@ -1,6 +1,6 @@
 // A model's control markup is never shown or spoken. DeepSeek writes its tool calls in a markup of its own (DSML):
 // `<｜DSML｜function_calls> <｜DSML｜invoke name=…> … </｜DSML｜invoke> </｜DSML｜function_calls>`. When it arrives as plain
-// content, the text reaches the transcript: on 2026-12-15 Nanna wrote "</DSML invoke> </DSML calls>" on a live call.
+// content, the text reaches the transcript: on 2026-12-15 Vár wrote "</DSML invoke> </DSML calls>" on a live call.
 // Same rules as Ymir's bin/voice/control_markup.py (which guards the speech engine). A call block (open tag to close
 // tag) is dropped whole; with `partial`, an unfinished tag at the end is hidden until it can be judged.
 const MAX_TAG = 120;

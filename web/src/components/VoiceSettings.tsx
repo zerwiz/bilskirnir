@@ -5,7 +5,7 @@ import { voiceApi, type VoiceOptions } from '../voice/api';
 import { endCall, isCallActive, previewVoice, startCall, updateCallVoice, useVoice } from '../voice/call';
 import { Icon } from './Icon';
 
-// Until the server answers: the voices Rödd offers Nanna (Kokoro's), the house road being the default.
+// Until the server answers: the voices Rödd offers Vár (Kokoro's), the house road being the default.
 const FALLBACK: VoiceOptions = {
   road: 'house',
   defaultVoice: 'af_nicole',

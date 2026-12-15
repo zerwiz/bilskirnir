@@ -9,7 +9,7 @@ pass=0; fail=0
 ok()  { pass=$((pass+1)); printf 'ok   %s\n' "$1"; }
 bad() { fail=$((fail+1)); printf 'FAIL %s\n' "$1"; }
 export YMIR_HOME="$T/home"; mkdir -p "$T/home/hodd/identity"
-soul() { python3 "$HOUSE" soul --name Nanna --role "the one who answers" "$@"; }
+soul() { python3 "$HOUSE" soul --name Vár --role "the one who answers" "$@"; }
 
 # a soul still as the old full render becomes the managed block, once
 soul --full > "$T/full.md"

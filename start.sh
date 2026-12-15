@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # start.sh — raise Bilskirnir in ONE command, in the ONE order that works.
 #
-#   apps/bilskirnir/start.sh             raise: setup · Nanna's gateway · the face · the server · the window
+#   apps/bilskirnir/start.sh             raise: setup · Vár's gateway · the face · the server · the window
 #   apps/bilskirnir/start.sh --headless  the same, with no window (open the hall in a browser)
 #   apps/bilskirnir/start.sh --dev       the face from Vite (hot reload) instead of the built one
 #   apps/bilskirnir/start.sh --check     report what is up, change nothing (exit 1 when the hall is not)
@@ -9,7 +9,7 @@
 #
 # The order, and why it is the only one:
 #   1 · setup     the agent's home, .env and the dependencies must exist before anything reads them
-#   2 · gateway   Nanna's Hermes gateway first: the server asks it for her state the moment it boots,
+#   2 · gateway   Vár's Hermes gateway first: the server asks it for her state the moment it boots,
 #                 and a server that boots into a silent gateway shows "not answering" until restarted
 #   3 · the face  built once into web/dist when the sources are newer, so the server serves it on its
 #                 own origin (one port, no Vite) — or, with --dev, Vite in front of the server
@@ -49,7 +49,7 @@ HERMES_BIN="$(envval HERMES_BIN "$APP/.env")"; HERMES_BIN="${HERMES_BIN:-hermes}
 ENGINE="$(envval HERMES_HOME_PRIMARY "$APP/.env")"
 # plan 275 (2026-11-13): an agent's Hermes home is named by its PHYSICAL path. Hermes ties a profile to the home
 # path it was given; a home named through the pin (~/ymir-runtime → releases/<sha>) changes its name at every
-# release and Hermes refuses every message with profile_mismatch (Nanna from 2026-11-12 19:26).
+# release and Hermes refuses every message with profile_mismatch (Vár from 2026-11-12 19:26).
 [ -d "$ENGINE" ] && ENGINE="$(cd "$ENGINE" && pwd -P)"
 HPORT="$(envval API_SERVER_PORT "$ENGINE/.env")"; HPORT="${HPORT:-8642}"
 URL="http://127.0.0.1:$PORT"
@@ -166,7 +166,7 @@ case "${1:-}" in
     exit 0 ;;
   --check)
     ok=0
-    gateway_up && say "Nanna's gateway :$HPORT" "answers" || { say "Nanna's gateway :$HPORT" "silent"; ok=1; }
+    gateway_up && say "Vár's gateway :$HPORT" "answers" || { say "Vár's gateway :$HPORT" "silent"; ok=1; }
     if up "$URL/api/health"; then
       say "the server :$PORT" "answers"
       face_up "$URL" && say "the face at $URL/" "served" || { say "the face at $URL/" "NOT served — a server without the built face (a stranger?)"; ok=1; }
@@ -222,17 +222,17 @@ else
   say "setup" "current"
 fi
 
-# 2 · Nanna's gateway, in her own Hermes home (never ~/.hermes)
-claim gateway "$HPORT" "Nanna's gateway"; gc=$?
+# 2 · Vár's gateway, in her own Hermes home (never ~/.hermes)
+claim gateway "$HPORT" "Vár's gateway"; gc=$?
 if [ "$gc" = 2 ]; then exit 1
 elif [ "$gc" = 0 ] && gateway_up; then
-  say "Nanna's gateway :$HPORT" "already answers — kept (ours)"
+  say "Vár's gateway :$HPORT" "already answers — kept (ours)"
 elif ! command -v "$HERMES_BIN" >/dev/null 2>&1; then
-  say "Nanna's gateway" "no '$HERMES_BIN' on PATH — the hall opens, and Nanna stays silent"
+  say "Vár's gateway" "no '$HERMES_BIN' on PATH — the hall opens, and Vár stays silent"
 else
   python3 "$APP/house/hermes-rebind.py" "$ENGINE" >/dev/null 2>&1 || true   # receipts follow the home (plan 275)
   HERMES_HOME="$ENGINE" spawn gateway "$ENGINE" "$HERMES_BIN" gateway run --no-supervise
-  wait_for gateway_up 60 && say "Nanna's gateway :$HPORT" "raised" || say "Nanna's gateway :$HPORT" "not answering yet — see data/run/gateway.log"
+  wait_for gateway_up 60 && say "Vár's gateway :$HPORT" "raised" || say "Vár's gateway :$HPORT" "not answering yet — see data/run/gateway.log"
 fi
 
 # 3 · the face

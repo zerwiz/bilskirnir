@@ -34,7 +34,7 @@ function toWebm(pcm: Buffer, rate: number): Promise<Buffer> {
 // 1
 const voices = await houseVoices();
 ok('voice list is Kokoro\'s', voices.length > 0 && voices.every((v) => /^[ab][fm]_/.test(v.id)), voices.slice(0, 5).map((v) => v.id).join(', '));
-ok('Nanna\'s voice heads the list', voices[0]?.id === house.defaultVoice, voices[0]?.name);
+ok('Vár\'s voice heads the list', voices[0]?.id === house.defaultVoice, voices[0]?.name);
 
 // 2 + 3
 const sentence = 'Good evening Allfather, the house voice is answering.';
@@ -107,7 +107,7 @@ if (!real.up) {
 } else {
   const events = await roundTrip(`ws://127.0.0.1:${frontPort}`, {
     type: 'realtime',
-    instructions: 'You are Nanna. Say hello.',
+    instructions: 'You are Vár. Say hello.',
     audio: { input: { format: { type: 'audio/pcm', rate: 24000 }, turn_detection: { type: 'server_vad', interrupt_response: true } }, output: { format: { type: 'audio/pcm', rate: 24000 }, voice: house.defaultVoice } },
   });
   ok('Rödd\'s engine accepts the hall\'s session', events.includes('session.updated'), events.join(' → '));

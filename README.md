@@ -195,7 +195,7 @@ Voice runs on the house's own parts by default (`BILSKIRNIR_VOICE=house`). Nothi
 |---|---|---|
 | The mic button in the composer | Records in the browser and puts the words in the composer | Rödd's ear (Ymir's `bin/voice/ear.sh`, from the pin), handed the recording by the server; it runs `whisper-cli` with `ggml-small.en.bin` |
 | Voice chat | A live call with the bot, which hands real work to itself | Rödd's realtime engine (`speech-to-speech`, `:8890`), reached through the server's relay at `/api/voice/realtime` |
-| The voice list and Preview | The Kokoro voices, Rödd's five first; Nanna speaks as `af_nicole` | Kokoro (`kokoro-serve.service`, `:8765`), woken on the first preview |
+| The voice list and Preview | The Kokoro voices, Rödd's five first; Vár speaks as `af_nicole` | Kokoro (`kokoro-serve.service`, `:8765`), woken on the first preview |
 
 **Before a call, raise the engine:** `bin/voice/voice-door.sh host`. The engine has one seat, so a call waits while Rödd holds it. The hall says so instead of failing silently.
 
@@ -238,7 +238,7 @@ Open **Settings › Models** (⌘, or Ctrl+, then *Models*). The hall looks for 
 - pi (`~/.pi/agent/auth.json` and `models.json`), OpenCode (its config and `auth.json`) and Hermes' own `~/.hermes`;
 - local servers answering `/v1/models`: Ollama (11434), LM Studio (1234), llama.cpp or llama-swap (8080) and vLLM (8000). Set `BILSKIRNIR_LOCAL_PORTS=ollama:11434,vllm:8000` to look elsewhere.
 
-**Using a model.** Pick the agent at the top, then press *Use for Nanna* beside any model. The hall rewrites that agent's own Hermes `config.yaml` (only its `model:` block) and reloads its gateway. Each agent can have its own model.
+**Using a model.** Pick the agent at the top, then press *Use for Vár* beside any model. The hall rewrites that agent's own Hermes `config.yaml` (only its `model:` block) and reloads its gateway. Each agent can have its own model.
 
 **Adding a provider.** Under *Add a provider*, pick OpenRouter, OpenAI, Anthropic, DeepSeek, Groq, Gemini, xAI, Mistral and others from the list and paste a key. Or choose *Another server* and give a base URL. A pasted key is stored in your own home secrets (`$YMIR_HOME/hodd/secrets/`, readable only by you), or in the app's ignored `data/models/` when there is no home. It never goes into the repo and is never sent back to the page; the page shows only where a key was found.
 
@@ -254,7 +254,7 @@ Open **Settings › Models** (⌘, or Ctrl+, then *Models*). The hall looks for 
 
 ## Every agent is a house agent
 
-Nanna is not the only one. An agent you create in the app gets the same house parts at birth, and again at every start:
+Vár is not the only one. An agent you create in the app gets the same house parts at birth, and again at every start:
 the house soul (its own name and role, the house and the operator read from your home), the house doors (`ymir`, `well`,
 `skuld`, `bolthorn` and the house hands), the platform toolsets and the Sága session hook. Its own `hq` door stays. One
 file renders them, `house/house.py`, used by `setup.sh` for the primary and by `server/src/engine.ts` for every bot.

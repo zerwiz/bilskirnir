@@ -4,9 +4,9 @@
 #   apps/bilskirnir/setup.sh           install or refresh (install and Gróa's update both run this)
 #   apps/bilskirnir/setup.sh --check   report what is current, change nothing (exit 1 when not)
 #
-# The app ships ONE name, its assistant's: Nanna, Ymir's own, as Rödd ships her. Every other name —
+# The app ships ONE name, its assistant's: Vár, Ymir's own, as Rödd ships her. Every other name —
 # the operator, the house, the fleet — lives in the Ymir home (RULES/44):
-#   the assistant                Nanna, Ymir's own (shipped); a user's fleet.assistant in seats.yaml renames her
+#   the assistant                Vár, Ymir's own (shipped); a user's fleet.assistant in seats.yaml renames her
 #   hodd/identity/operator.yaml  the Allfather's display name
 # From those it renders the agent's soul (house/soul.md.tmpl) into the agent's own Hermes home under
 # data/engines/<agent>/, writes the managed block of .env, and renames the first agent in the app's
@@ -72,10 +72,13 @@ read_names() { python3 "$APP/house/house.py" names; }
 IFS=$'\t' read -r NAME ROLE HOUSE FLEET OPERATOR < <(read_names) || { say "cannot read the home at $YMIR_HOME"; exit 1; }
 SLUG="$(printf '%s' "$NAME" | iconv -f utf-8 -t ascii//TRANSLIT 2>/dev/null | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')"
 [ -n "$SLUG" ] || SLUG=first-agent
+# legacy-id: the assistant was shipped as Nanna; an install that already has her engine home keeps that folder (her memory
+# lives there). Only the shown name changed (Vár), never the path.
+[ "$SLUG" = "var" ] && [ -d "$APP/data/engines/nanna" ] && SLUG=nanna
 LABEL="$(printf '%s' "$ROLE" | sed -E 's/^the keeper of the hall.*/Keeper of the hall/; s/^(.)/\U\1/')"
 # plan 275 (2026-11-13): an agent's Hermes home is named by its PHYSICAL path. Hermes ties a profile to the home
 # path it was given; a home named through the pin (~/ymir-runtime → releases/<sha>) changes its name at every
-# release and Hermes refuses every message with profile_mismatch (Nanna from 2026-11-12 19:26).
+# release and Hermes refuses every message with profile_mismatch (Vár from 2026-11-12 19:26).
 mkdir -p "$APP/data/engines" 2>/dev/null
 ENGINE="$(cd "$APP/data/engines" 2>/dev/null && pwd -P || printf %s "$APP/data/engines")/$SLUG"
 say "the hall's assistant is $NAME ($LABEL); the house and the Allfather are read from the home"

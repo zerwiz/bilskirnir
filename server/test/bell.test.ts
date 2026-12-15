@@ -27,7 +27,7 @@ test('a waiting card rings the notify door once, naming the agent and the questi
 });
 
 test('a command the engine wants to run is not quoted on the way out', () => {
-  const line = bellLine('Nanna', 'hermes:command', 'hermes: curl -H "Authorization: Bearer s3cret" example.test');
+  const line = bellLine('Vár', 'hermes:command', 'hermes: curl -H "Authorization: Bearer s3cret" example.test');
   assert.ok(!line.includes('s3cret'), line);
   assert.match(line, /may it run a command\?/);
 });

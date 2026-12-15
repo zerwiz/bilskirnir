@@ -60,7 +60,7 @@ export const HOUSE_REALTIME_PATH = '/api/voice/realtime';
 
 // ---------- the mouth: Kokoro ----------
 
-/** The voices Rödd offers Nanna — the fallback list when Kokoro is asleep (af/bf = woman, am/bm = man). */
+/** The voices Rödd offers Vár — the fallback list when Kokoro is asleep (af/bf = woman, am/bm = man). */
 const RODD_VOICES = ['af_nicole', 'af_sky', 'af_bella', 'am_michael', 'bf_emma'];
 
 const ACCENT: Record<string, string> = { a: 'American', b: 'British', e: 'Spanish', f: 'French', h: 'Hindi', i: 'Italian', j: 'Japanese', p: 'Portuguese', z: 'Chinese' };

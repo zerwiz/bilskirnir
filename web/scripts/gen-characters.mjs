@@ -46,7 +46,7 @@ const CHARACTERS = [
   ['jord', 'Jörð · the earth', 'lorc/mountains'],
   ['frigg', 'Frigg · the spindle', 'lorc/sewing-needle'],
   ['andhrimnir', 'Andhrímnir · the cook', 'lorc/cauldron'],
-  ['nanna', 'Nanna · the companion', 'lorc/flowers'],
+  ['nanna', 'Vár · the companion', 'lorc/flowers'],
 ];
 const out = [];
 for (const [id, name, source] of CHARACTERS) {
