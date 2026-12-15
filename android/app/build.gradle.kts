@@ -37,8 +37,8 @@ android {
         applicationId = "org.zerwiz.bilskirnir"
         minSdk = 26            // Android 8: a WebView with AudioWorklet, getUserMedia and cookies persisted
         targetSdk = 34
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 5
+        versionName = "0.4.0"
 
         // Chrome for Android is the WebView's own engine; the embedded marker Google refuses inside
         // an app is what we drop, so the hall's Google sign-in is not mistaken for a webview (README).
