@@ -56,11 +56,11 @@ docsApi.get('/:id/version/:n', (c) => {
 
 docsApi.post('/:id/edit', async (c) => {
   const b = await body(c);
-  const r = docs.edit(uid(c), c.req.param('id'), { find: b.find, replace: b.replace, append: b.append, prepend: b.prepend, body: b.body, after: b.after, note: b.note }, 'you');
+  const r = docs.edit(uid(c), c.req.param('id'), { find: b.find, replace: b.replace, append: b.append, prepend: b.prepend, body: b.body, after: b.after, note: b.note, coalesce: b.coalesce === true }, 'you');
   return c.json(r);
 });
 
-docsApi.post('/:id/undo', (c) => c.json(docs.undo(uid(c), c.req.param('id'), 'you')));
+docsApi.post('/:id/undo', async (c) => { const b = await body(c); return c.json(docs.undo(uid(c), c.req.param('id'), 'you', { expect: typeof b.expect === 'number' ? b.expect : undefined })); });
 
 docsApi.post('/:id/restore', async (c) => c.json(docs.restore(uid(c), c.req.param('id'), Number((await body(c)).n), 'you')));
 

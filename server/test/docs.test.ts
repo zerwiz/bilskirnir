@@ -260,3 +260,24 @@ test('an agent edits through its tools while the page is open: the page hears ea
     assert.equal(stranger.status, 401);
   } finally { ctrl.abort(); await hall.stop(); }
 });
+
+test('the person typing makes one version, not hundreds; and "undo that" heard twice undoes once', async () => {
+  const hall = await raise();
+  try {
+    const id = (await hall.call('POST', '/api/docs', { title: 'Typing', kind: 'markdown', body: 'a' })).body.id;
+    for (const t of ['ab', 'abc', 'abcd']) await hall.call('POST', `/api/docs/${id}/edit`, { body: t, coalesce: true });
+    const d = (await hall.call('GET', `/api/docs/${id}`)).body;
+    assert.equal(d.head, 2);
+    assert.equal(d.body, 'abcd');
+    assert.deepEqual([d.versions[1].from, d.versions[1].removed, d.versions[1].inserted], [1, 0, 3]);
+    // the panel hears "undo that" and asks with the version it showed; the same words reach the agent a moment later
+    const u = await hall.call('POST', `/api/docs/${id}/undo`, { expect: 2 });
+    assert.equal(u.body.body, 'a');
+    const bot = (await hall.call('GET', '/api/bots')).body.bots[0];
+    const again = await tool(hall, bot.id, 'doc_undo', { id });
+    assert.match(again.text, /^Not done: That was already undone a moment ago/);
+    assert.equal((await hall.call('GET', `/api/docs/${id}`)).body.head, 3);
+    // a stale panel cannot undo what it did not see
+    assert.equal((await hall.call('POST', `/api/docs/${id}/undo`, { expect: 2 })).status, 409);
+  } finally { await hall.stop(); }
+});

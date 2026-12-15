@@ -516,7 +516,7 @@ export const TOOLS: ToolDef[] = [
     activity: 'working',
     label: 'Undoing a change',
     impl: async (a, ctx) => docResult(ctx, () => {
-      const d = docs.undo(ctx.userId, String(a.id ?? ''), botLabel(ctx));
+      const d = docs.undo(ctx.userId, String(a.id ?? ''), botLabel(ctx), { notAgainWithin: 8000 });
       return { output: JSON.stringify({ ok: true, id: d.id, version: d.head }), summary: 'Undid the last change' };
     }),
   },

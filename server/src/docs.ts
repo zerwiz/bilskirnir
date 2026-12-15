@@ -147,12 +147,16 @@ export function openFromLibrary(userId: string, viewer: Viewer, libPath: string,
   return doc;
 }
 
-export interface EditArgs { find?: string; replace?: string; append?: string; prepend?: string; body?: string; after?: string; note?: string }
+export interface EditArgs { /** the person typing: a run of keystrokes within half a minute is one version, not hundreds */ coalesce?: boolean; find?: string; replace?: string; append?: string; prepend?: string; body?: string; after?: string; note?: string }
 
 /** One change, by identifier. Returns the new version with the range it touched. */
+/** The note a person's own typing carries. */
+export const HAND = 'you edited';
+
 export function edit(userId: string, id: string, a: EditArgs, by: string): { doc: DocView; version: VersionMeta } {
   const d = getDoc(userId, id);
-  const cur = version(id, d.head)!.body;
+  const head0 = version(id, d.head)!;
+  const cur = head0.body;
   let next: string; let from: number; let removed = 0; let inserted = 0; let note = a.note ?? '';
   if (typeof a.body === 'string') {
     next = a.body; from = 0; removed = cur.length; inserted = next.length;
@@ -160,7 +164,7 @@ export function edit(userId: string, id: string, a: EditArgs, by: string): { doc
     let s = 0; while (s < cur.length && s < next.length && cur[s] === next[s]) s++;
     let e = 0; while (e < cur.length - s && e < next.length - s && cur[cur.length - 1 - e] === next[next.length - 1 - e]) e++;
     from = s; removed = cur.length - s - e; inserted = next.length - s - e;
-    note ||= 'rewrote the document';
+    note ||= a.coalesce ? HAND : 'rewrote the document';
   } else if (typeof a.find === 'string') {
     if (!a.find) throw new DocError('`find` is empty: name the exact text to change.');
     const first = cur.indexOf(a.find);
@@ -185,15 +189,28 @@ export function edit(userId: string, id: string, a: EditArgs, by: string): { doc
     note ||= 'added text';
   } else throw new DocError('Give `body`, or `find` with `replace`, or `append` or `prepend`.');
   if (next === cur) throw new DocError('That change leaves the document as it was.', 409);
+  if (a.coalesce && head0.by === by && head0.note === HAND && head0.parent !== null && now() - head0.at < 30_000) {
+    // the same hand, still typing: the head version is rewritten in place (its parent stays, so one undo takes the whole run back)
+    const base = version(id, head0.parent)!.body;
+    let s = 0; while (s < base.length && s < next.length && base[s] === next[s]) s++;
+    let e = 0; while (e < base.length - s && e < next.length - s && base[base.length - 1 - e] === next[next.length - 1 - e]) e++;
+    db.prepare('UPDATE doc_versions SET body=?, from_pos=?, removed=?, inserted=?, at=? WHERE doc_id=? AND n=?').run(next, s, base.length - s - e, next.length - s - e, now(), id, head0.n);
+    db.prepare('UPDATE docs SET updated_at=? WHERE id=?').run(now(), id);
+    tell(userId, { action: 'edited', id, head: head0.n, from: s, removed: base.length - s - e, inserted: next.length - s - e, note: HAND, by });
+    return { doc: view(userId, id), version: meta(version(id, head0.n)!) };
+  }
   const v = putVersion(d, next, note, by, d.head, { from, removed, inserted });
   tell(userId, { action: 'edited', id, head: v.n, from, removed, inserted, note: v.note, by });
   return { doc: view(userId, id), version: meta(v) };
 }
 
 /** Undo: a new version that restores what the head's parent said. Nothing is erased from the history. */
-export function undo(userId: string, id: string, by: string): DocView {
+export function undo(userId: string, id: string, by: string, guard: { expect?: number; notAgainWithin?: number } = {}): DocView {
   const d = getDoc(userId, id);
   const head = version(id, d.head)!;
+  // two hearers of one "undo that" (the panel and the agent) must not undo twice
+  if (guard.expect !== undefined && guard.expect !== d.head) throw new DocError('The document changed since you asked: nothing was undone.', 409);
+  if (guard.notAgainWithin && head.note.startsWith('undid') && head.by !== by && now() - head.at < guard.notAgainWithin) throw new DocError('That was already undone a moment ago.', 409);
   if (head.parent === null) throw new DocError('Nothing to undo: this is the first version.', 409);
   const target = version(id, head.parent)!;
   const v = putVersion(d, target.body, `undid v${head.n}`, by, target.parent, { from: 0, removed: head.body.length, inserted: target.body.length });
