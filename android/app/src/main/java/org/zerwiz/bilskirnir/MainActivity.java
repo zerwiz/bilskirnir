@@ -42,7 +42,7 @@ import android.widget.TextView;
  *
  * <ul>
  *   <li>It keeps no record of its own: no log, no upload. What survives a close is the hall address
- *       the person typed on first run (never built into the app) and the hall's own sign-in cookie,
+ *       built in by whoever made this APK or typed by the person (never in the source) and the hall's own sign-in cookie,
  *       which the WebView keeps so the person does not sign in again.
  *   <li>It never asks for a permission before the page asks for it: the microphone is requested at
  *       the moment Bilskirnir's own interface wants to listen, so the prompt arrives with a reason.
@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
     private TextView note;
     private PermissionRequest heldMicAsk;
 
-    /** The two addresses the person typed; empty until first run is done. */
+    /** The two addresses the person typed; where none is typed, the build's own stand in. */
     private static final String HALL = "hall";
     private static final String SIGN_IN = "signIn";
     private SharedPreferences addresses;
@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
 
         if (hall().isEmpty()) {
             askAddress();
+        } else if (takeSignIn(getIntent())) {
+            // The app was closed while the browser signed in: the code it brought back opens the hall.
         } else if (state != null && web.restoreState(state) != null) {
             // The window was recreated, not opened: leave it where the person had it.
         } else {
@@ -152,11 +154,16 @@ public class MainActivity extends Activity {
     // ---- the hall's address ----------------------------------------------------------------
 
     private String hall() {
-        return addresses.getString(HALL, "");
+        return addresses.getString(HALL, BuildConfig.HALL_URL);
     }
 
     private String signInPage() {
-        return addresses.getString(SIGN_IN, "");
+        String typed = addresses.getString(SIGN_IN, "");
+        // The built-in sign-in page belongs to the built-in hall only, never to one the person chose.
+        if (!typed.isEmpty() || BuildConfig.HALL_LOGIN_URL.isEmpty() || !hall().equals(BuildConfig.HALL_URL)) {
+            return typed;
+        }
+        return HallAddress.signInPage(BuildConfig.HALL_LOGIN_URL, hall());
     }
 
     private EditText addressField(int hint, String value) {
@@ -168,7 +175,7 @@ public class MainActivity extends Activity {
         return field;
     }
 
-    /** Asked on first run, and again from the menu. Closed without an answer, the window says how to return. */
+    /** Asked on first run when the build names no hall, and from the menu (Change hall). Closed without an answer, the window says how to return. */
     private void askAddress() {
         EditText hallField = addressField(R.string.hint_hall, hall());
         EditText signInField = addressField(R.string.hint_signin, signInPage());
@@ -224,12 +231,25 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+            if (AppSignIn.isHallStart(uri, hall())) {
+                signInInBrowser(uri);
+                return true;
+            }
             if (scheme.equals("http") || scheme.equals("https")) {
                 // Every host on the way — the hall, the identity provider, the page itself — stays
                 // in this window, because that is how one sign-in is carried.
                 return false;
             }
             return handToSystem(uri);
+        }
+
+        /** Some WebViews report a redirect only here; the same road, and one tab either way. */
+        @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+            if (url != null && AppSignIn.isHallStart(Uri.parse(url), hall())) {
+                view.stopLoading();
+                signInInBrowser(Uri.parse(url));
+            }
         }
 
         @Override
@@ -368,6 +388,32 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Not now", null)
                 .show();
         }
+    }
+
+    // ---- the sign-in -----------------------------------------------------------------------
+
+    /** Google will not sign a person in inside this window, so the hall's sign-in opens in the browser. */
+    private void signInInBrowser(Uri start) {
+        boolean opened = AppSignIn.begin(this, start, hall());
+        progress.setVisibility(View.GONE);
+        note.setText(opened ? R.string.signin_in_browser : R.string.signin_no_browser);
+        note.setVisibility(View.VISIBLE);
+        web.setVisibility(View.GONE);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        takeSignIn(intent);
+    }
+
+    private boolean takeSignIn(Intent intent) {
+        if (!AppSignIn.finish(this, intent, web)) {
+            return false;
+        }
+        note.setVisibility(View.GONE);
+        web.setVisibility(View.VISIBLE);
+        return true;
     }
 
     // ---- the menu --------------------------------------------------------------------------

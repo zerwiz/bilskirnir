@@ -4,18 +4,23 @@ plugins {
     id("com.android.application")
 }
 
-// ---- what signs it: from outside the repository ----------------------------------------------
+// ---- which hall, and what signs it: both from outside the repository --------------------------
 //
-// No hall address is built into the app: the person types it on first run, so an APK carries no
-// real host (RULES/04). The signing key is named by a small file the operator owns:
+// The public tree carries no real host and no key (RULES/04). The operator keeps both in small files:
 //
+//     ~/.config/bilskirnir/android.properties            hallUrl=…  (and optionally hallLoginUrl=…)
 //     ~/.config/bilskirnir/android-signing.properties    storeFile=… storePassword=… keyAlias=… keyPassword=…
 //
 // With no signing file the build falls back to the Android debug key — installable, but it is
 // one machine's key; the house key is what makes a rebuild install *over* the app already there.
+// With no address set the app asks for one on first run; with one it opens it and never asks.
 val home: String = System.getProperty("user.home")
+val localProps = File("$home/.config/bilskirnir/android.properties")
+val local: Properties = Properties().apply {
+    if (localProps.isFile) localProps.inputStream().use { load(it) }
+}
 fun setting(name: String, fallback: String): String =
-    (providers.gradleProperty(name).orNull ?: fallback).trim()
+    (providers.gradleProperty(name).orNull ?: local.getProperty(name) ?: fallback).trim()
 
 val signingFile = File(
     System.getenv("BILSKIRNIR_SIGNING_PROPERTIES") ?: "$home/.config/bilskirnir/android-signing.properties"
@@ -32,11 +37,13 @@ android {
         applicationId = "org.zerwiz.bilskirnir"
         minSdk = 26            // Android 8: a WebView with AudioWorklet, getUserMedia and cookies persisted
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 4
+        versionName = "0.3.1"
 
         // Chrome for Android is the WebView's own engine; the embedded marker Google refuses inside
         // an app is what we drop, so the hall's Google sign-in is not mistaken for a webview (README).
+        buildConfigField("String", "HALL_URL", "\"${setting("hallUrl", "")}\"")
+        buildConfigField("String", "HALL_LOGIN_URL", "\"${setting("hallLoginUrl", "")}\"")
         buildConfigField("boolean", "CHROME_LIKE_UA", setting("chromeLikeUserAgent", "true"))
     }
 

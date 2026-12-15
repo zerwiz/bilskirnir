@@ -54,9 +54,9 @@ The artifact is `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ### The hall's address, and the one file the build takes from outside
 
-No hall address is built into the app. On first run the app asks for it (a bare host name is enough;
-only https is taken), and for the password sign-in page if the hall has one. The menu's *Change hall
-address* asks again. So an APK carries no real host, and any hall can use the same build (RULES/04).
+No hall address is in the source. A build takes it from `~/.config/bilskirnir/android.properties` (`hallUrl=https://…/`,
+and optionally `hallLoginUrl=…`), or `-PhallUrl=…`; that app opens its hall and never asks. A build with neither asks on
+first run (a bare host name is enough; only https is taken). The menu's *Change hall* asks again either way.
 
 The signing key is named by a file the operator owns, because a public repository carries no key:
 
@@ -81,10 +81,13 @@ writes it to disk on every page end, so signing in once is enough.
 
 Two roads lead in, and the app lets both exist:
 
-1. **Google, through the hall's own redirect.** An embedded WebView announces itself with `; wv`
-   and `Version/4.0` in its user agent, and Google's sign-in refuses exactly that marker. The shell
-   therefore presents the same engine without it (`CHROME_LIKE_UA`, on by default, switchable with
-   `-PchromeLikeUserAgent=false`). This is a compatibility shim, not a claim to be Chrome.
+1. **Google, in the phone's browser.** Google does not sign a person in inside an app's embedded `WebView`, so when
+   the window is sent to the hall's `/oidc/start`, `AppSignIn.java` opens the sign-in in a Custom Tab (Chrome when it
+   is there, else the default browser). The hall's `/oidc/app` page then shows *Open the Bilskirnir app*; it hands a
+   one-time code back through `bilskirnir://signin`, and the window spends it for its own session cookie. The code is
+   useless without a verifier that never leaves the app. **This needs the hall's login bridge to have the app door
+   on** (`OIDC_NATIVE_APPS`); without it the browser answers "not found". The older user-agent shim
+   (`CHROME_LIKE_UA`, `-PchromeLikeUserAgent=false`) is still in the build.
 2. **A password, at the hall's sign-in page**, reached from the menu (*Sign in with a password*)
    when its page was typed beside the hall address (`…/login`; the app adds the
    way back, `rd=`). It needs no identity provider and no shim.
