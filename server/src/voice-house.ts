@@ -22,6 +22,21 @@ import { ymirRuntime } from './lib/ymir.js';
 const home = os.homedir();
 const trimSlash = (s: string) => s.replace(/\/+$/, '');
 
+/**
+ * ffmpeg turns a phone's recording (webm/mp4) into the wav the ear reads. On the heart it was not on the service's PATH
+ * ("Transcription failed", spawn ffmpeg ENOENT, 2026-12-15), though Hermes carries one of its own. So: PATH first, then
+ * the copies this user's tools bring (Hermes', Playwright's); only then the bare name, which fails with a plain word.
+ */
+export function findFfmpeg(from = home): string {
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) if (dir && isExecutable(path.join(dir, 'ffmpeg'))) return 'ffmpeg';
+  const homes: string[] = [];
+  for (const [root, pattern, tail] of [['.hermes/tools', /^ffmpeg-/, 'bin/ffmpeg'], ['.cache/ms-playwright', /^ffmpeg-/, 'ffmpeg-linux']] as const) {
+    try { for (const d of fs.readdirSync(path.join(from, root)).filter((n) => pattern.test(n)).sort().reverse()) homes.push(path.join(from, root, d, tail)); } catch { /* none */ }
+  }
+  return homes.find(isExecutable) ?? 'ffmpeg';
+}
+function isExecutable(f: string): boolean { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } }
+
 export const house = {
   road: (process.env.BILSKIRNIR_VOICE ?? 'house').trim().toLowerCase() === 'xai' ? 'xai' as const : 'house' as const,
   /** The ear is Rödd's (plan 259 track D): this hall hands it a recording and reads its words. */
@@ -31,7 +46,7 @@ export const house = {
   whisperModel: process.env.BILSKIRNIR_WHISPER_MODEL ?? path.join(home, 'whisper.cpp/models/ggml-small.en.bin'),
   /** on = whisper may use the GPU (the house's dictation default); off = CPU only. */
   whisperGpu: (process.env.BILSKIRNIR_WHISPER_GPU ?? 'on') !== 'off',
-  ffmpeg: process.env.BILSKIRNIR_FFMPEG ?? 'ffmpeg',
+  ffmpeg: process.env.BILSKIRNIR_FFMPEG ?? findFfmpeg(),
   kokoroUrl: trimSlash(process.env.BILSKIRNIR_KOKORO_URL ?? 'http://127.0.0.1:8765'),
   /** The user unit that keeps Kokoro resident; raised on demand when the mouth is asleep. Empty = never start it. */
   kokoroUnit: process.env.BILSKIRNIR_KOKORO_UNIT ?? 'kokoro-serve.service',
@@ -255,6 +270,11 @@ export function relayHouseRealtime(client: WebSocket) {
     else if (early.length < 512) early.push(msg);
   });
   upstream.on('open', () => { for (const m of early.splice(0)) upstream.send(m); });
+  // a line that carries only speech can sit silent for a while (the engine is thinking, the caller is listening): keep it
+  // warm so no proxy or network box idles it out, and so a dead end is found and closed rather than held for ever
+  const keep = setInterval(() => { try { if (client.readyState === WebSocket.OPEN) client.ping(); if (upstream.readyState === WebSocket.OPEN) upstream.ping(); } catch { /* closing */ } }, 20_000);
+  const stop = () => clearInterval(keep);
+  client.on('close', stop); upstream.on('close', stop);
   upstream.on('message', (data, isBinary) => {
     if (client.readyState === WebSocket.OPEN) client.send(isBinary ? data : data.toString());
   });

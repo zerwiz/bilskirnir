@@ -70,7 +70,8 @@ export function VoiceCallBar() {
 
   const working = v.working.length > 0;
   const status =
-    v.status === 'connecting' ? (v.waking ? WAKING_NOTE : 'Connecting…')
+    v.reconnecting ? 'Reconnecting…'
+    : v.status === 'connecting' ? (v.waking ? WAKING_NOTE : 'Connecting…')
     : v.status === 'error' ? v.error ?? 'Call ended'
     : v.speaking ? 'Speaking'
     : v.listening ? 'Listening'

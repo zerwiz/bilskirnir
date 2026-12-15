@@ -5,10 +5,11 @@ import { create } from 'zustand';
 import type { Row } from '@shared/types';
 import { sortedRows, useStore } from '../store';
 import { voiceApi, type VoiceSession } from './api';
+import { stripControlMarkup } from '@shared/lib/markup';
 import { CONNECT_WAIT_MS, WAKING_NOTE_AFTER_MS } from './connect-wait';
 import { MicCapture, PcmPlayer, base64ToPcm, createAudioContext, micErrorMessage, openMic, pcmToBase64 } from './audio';
 
-export interface Caption { id: string; role: 'user' | 'assistant'; text: string; final: boolean }
+export interface Caption { id: string; role: 'user' | 'assistant'; text: string; /** as heard, before a model's control markup is taken out */ raw: string; final: boolean }
 
 export type CallStatus = 'idle' | 'connecting' | 'live' | 'ending' | 'error';
 
@@ -19,6 +20,8 @@ interface VoiceState {
   muted: boolean;
   /** paused: she neither hears nor speaks until resumed — the call and her work go on (2026-11-22) */
   paused: boolean;
+  /** The line was lost mid-call and is being opened again. */
+  reconnecting: boolean;
   /** Connecting has taken long enough that the house voice is probably waking from sleep. */
   waking: boolean;
   /** Bot audio is playing. */
@@ -35,7 +38,7 @@ interface VoiceState {
 }
 
 export const useVoice = create<VoiceState>(() => ({
-  status: 'idle', botId: null, callId: null, muted: false, paused: false, waking: false, speaking: false, listening: false, thinking: false,
+  status: 'idle', botId: null, callId: null, muted: false, paused: false, waking: false, reconnecting: false, speaking: false, listening: false, thinking: false,
   working: [], captions: [], error: null, startedAt: null,
 }));
 
@@ -104,7 +107,7 @@ class VoiceCall {
   micLevel() { return useVoice.getState().muted ? 0 : this.mic?.level ?? 0; }
 
   async start() {
-    setV({ status: 'connecting', botId: this.botId, callId: null, muted: false, paused: false, waking: false, speaking: false, listening: false, thinking: false, working: [], captions: [], error: null, startedAt: null });
+    setV({ status: 'connecting', botId: this.botId, callId: null, muted: false, paused: false, waking: false, reconnecting: false, speaking: false, listening: false, thinking: false, working: [], captions: [], error: null, startedAt: null });
     window.addEventListener('pagehide', this.onUnload);
     let stream: MediaStream;
     try {
@@ -136,17 +139,44 @@ class VoiceCall {
       ? new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${sess.websocketUrl}`)
       : new WebSocket(sess.websocketUrl, [`xai-client-secret.${sess.clientSecret}`]);
     this.ws = ws;
-    this.wakingTimer = setTimeout(() => { if (!this.ready && !this.ended) setV({ waking: true }); }, WAKING_NOTE_AFTER_MS);
-    this.connectTimer = setTimeout(() => { if (!this.ready) this.end('Couldn’t connect the call'); }, CONNECT_WAIT_MS);
+    if (!this.ready) {
+      this.wakingTimer = setTimeout(() => { if (!this.ready && !this.ended) setV({ waking: true }); }, WAKING_NOTE_AFTER_MS);
+      this.connectTimer = setTimeout(() => { if (!this.ready) this.end('Couldn’t connect the call'); }, CONNECT_WAIT_MS);
+    }
     ws.onopen = () => this.send({ type: 'session.update', session: sess.session });
     ws.onmessage = (m) => {
       if (typeof m.data !== 'string') return;
       try { this.handle(JSON.parse(m.data)); } catch (e) { console.warn('[voice] bad event', e); }
     };
     ws.onclose = (e) => {
-      if (this.ended) return;
-      this.end(this.ready ? 'Call dropped' : `Couldn’t connect the call${e.reason ? ` (${e.reason})` : ''}`);
+      if (this.ended || this.ws !== ws) return;
+      this.line = false;
+      if (this.ready) { this.reopen(e.reason); return; }
+      this.end(`Couldn’t connect the call${e.reason ? ` (${e.reason})` : ''}`);
     };
+  }
+
+  // 2026-12-15: a call dropped after 46 s ("Call dropped") when the line under it was lost (a phone changing network,
+  // a proxy restart, the engine's seat lent away). A lost line is opened again, with the microphone kept, a few times
+  // before the call is ended: the operator sees "Reconnecting…", not a dead call.
+  static readonly REOPEN_DELAYS_MS = [500, 1500, 3000, 6000, 10000, 15000];
+  private line = false;
+  private reopenTimer: ReturnType<typeof setTimeout> | null = null;
+  private reopens = 0;
+  private reopen(reason: string) {
+    if (this.ended || !this.sess) return;
+    setV({ reconnecting: true });
+    const wait = VoiceCall.REOPEN_DELAYS_MS[this.reopens];
+    if (wait === undefined) { this.end(`Call dropped${reason ? ` (${reason})` : ''}`); return; }
+    this.reopens++;
+    this.reopenTimer = setTimeout(() => {
+      if (this.ended || !this.sess) return;
+      this.responseActive = false; this.player.clear();
+      this.connect(this.sess);
+      // an attempt that gets no answer is not waited on for ever: the next delay is tried
+      const attempt = this.ws;
+      setTimeout(() => { if (!this.ended && this.ws === attempt && !this.line) { try { attempt?.close(); } catch { /* ignore */ } this.reopen('no answer'); } }, 20000);
+    }, wait);
   }
 
   private send(ev: Json) {
@@ -184,7 +214,7 @@ class VoiceCall {
 
   private sendAudio(pcm: Int16Array) {
     this.lastFrame = Date.now();
-    if (!this.ready || this.ended || useVoice.getState().muted) return;
+    if (!this.ready || !this.line || this.ended || useVoice.getState().muted) return;
     this.send({ type: 'input_audio_buffer.append', audio: pcmToBase64(pcm) });
   }
 
@@ -205,6 +235,8 @@ class VoiceCall {
   private handle(ev: Json) {
     switch (ev.type) {
       case 'session.updated':
+        this.line = true;
+        if (this.ready && useVoice.getState().reconnecting) { this.reopens = 0; setV({ reconnecting: false }); return; }
         if (!this.ready) {
           this.ready = true;
           if (this.connectTimer) clearTimeout(this.connectTimer);
@@ -317,12 +349,14 @@ class VoiceCall {
     const caps = useVoice.getState().captions;
     const i = caps.findIndex((c) => c.id === id);
     if (i < 0) {
-      setV({ captions: [...caps, { id, role, text, final }].slice(-200) });
-      if (final) this.settle(id, role, text);
+      const shown = role === 'assistant' ? stripControlMarkup(text, !final) : text;
+      setV({ captions: [...caps, { id, role, text: shown, raw: text, final }].slice(-200) });
+      if (final) this.settle(id, role, shown);
       return;
     }
     const prev = caps[i];
-    const next = { ...prev, text: mode === 'append' ? prev.text + text : text || prev.text, final: final || prev.final };
+    const raw = mode === 'append' ? prev.raw + text : text || prev.raw;
+    const next = { ...prev, raw, text: role === 'assistant' ? stripControlMarkup(raw, !(final || prev.final)) : raw, final: final || prev.final };
     const copy = caps.slice();
     copy[i] = next;
     setV({ captions: copy });
@@ -479,6 +513,7 @@ class VoiceCall {
     window.removeEventListener('pagehide', this.onUnload);
     if (this.connectTimer) clearTimeout(this.connectTimer);
     if (this.wakingTimer) clearTimeout(this.wakingTimer);
+    if (this.reopenTimer) clearTimeout(this.reopenTimer);
     if (this.checkTimer) clearTimeout(this.checkTimer);
     this.unsubStore?.();
     try { this.ws?.close(1000, 'call ended'); } catch { /* ignore */ }
@@ -489,10 +524,10 @@ class VoiceCall {
     if (this.sess) void voiceApi.end(this.botId, this.sess.callId, transcript, error).catch((e) => console.warn('[voice] end failed', e));
     if (current === this) current = null;
     if (error) {
-      setV({ status: 'error', error, waking: false, speaking: false, listening: false, thinking: false, working: [] });
+      setV({ status: 'error', error, waking: false, reconnecting: false, speaking: false, listening: false, thinking: false, working: [] });
       setTimeout(() => { if (useVoice.getState().status === 'error' && !current) setV({ status: 'idle', botId: null, error: null }); }, 6000);
     } else {
-      setV({ status: 'idle', botId: null, callId: null, waking: false, speaking: false, listening: false, thinking: false, working: [], startedAt: null });
+      setV({ status: 'idle', botId: null, callId: null, waking: false, reconnecting: false, speaking: false, listening: false, thinking: false, working: [], startedAt: null });
     }
   }
 }

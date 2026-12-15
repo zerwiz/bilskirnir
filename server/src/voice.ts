@@ -1,3 +1,4 @@
+import { stripControlMarkup } from './lib/markup.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -548,7 +549,9 @@ voiceApi.post('/line', async (c) => {
   const call = calls.get(callId);
   if (!call || call.botId !== bot.id) return c.json({ error: 'no such call' }, 404);
   if ((role !== 'user' && role !== 'assistant') || typeof text !== 'string' || !text.trim()) return c.json({ error: 'empty' }, 400);
-  appendRow(bot.id, 'message', { type: 'message', role, text: clip(text.trim(), 2000), from: { kind: 'voice', id: callId, name: 'Voice call' } });
+  const said = role === 'assistant' ? stripControlMarkup(text).trim() : text.trim();
+  if (!said) return c.json({ ok: true, empty: true });
+  appendRow(bot.id, 'message', { type: 'message', role, text: clip(said, 2000), from: { kind: 'voice', id: callId, name: 'Voice call' } });
   call.lines = (call.lines ?? 0) + 1;
   emitBot(bot.id);
   return c.json({ ok: true });
@@ -565,6 +568,7 @@ voiceApi.post('/end', async (c) => {
 
   const durationMs = now() - call.startedAt;
   const lines = (Array.isArray(transcript) ? transcript : [])
+    .map((t) => (t && t.role === 'assistant' && typeof t.text === 'string' ? { ...t, text: stripControlMarkup(t.text) } : t))
     .filter((t) => t && (t.role === 'user' || t.role === 'assistant') && typeof t.text === 'string' && t.text.trim())
     .slice(-200)
     .map((t) => ({ role: t.role as 'user' | 'assistant', text: clip(t.text.trim(), 2000) }));

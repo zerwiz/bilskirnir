@@ -1,3 +1,4 @@
+import { stripControlMarkup } from './lib/markup.js';
 import { db, now } from './db.js';
 import { hub } from './lib/hub.js';
 import type { Bot, LiveState, Row, RowBody, RowKind, Routine, Task } from './types.js';
@@ -71,8 +72,16 @@ function bumpRev(botId: string): number {
   return (db.prepare('SELECT rev FROM bots WHERE id=?').get(botId) as any).rev;
 }
 
+/** An agent's words never carry a model's control markup (lib/markup.ts). */
+function clean(body: RowBody): RowBody {
+  const b = body as { type?: string; role?: string; text?: unknown };
+  if (b.type === 'message' && b.role === 'assistant' && typeof b.text === 'string' && b.text.includes('<')) return { ...body, text: stripControlMarkup(b.text) } as RowBody;
+  return body;
+}
+
 /** Append a new row. Returns its seq. */
-export function appendRow(botId: string, kind: RowKind, body: RowBody): Row {
+export function appendRow(botId: string, kind: RowKind, rawBody: RowBody): Row {
+  const body = clean(rawBody);
   const tx = db.transaction(() => {
     const b = db.prepare('SELECT user_id, generation, next_seq FROM bots WHERE id=?').get(botId) as any;
     const seq = b.next_seq;
@@ -88,7 +97,8 @@ export function appendRow(botId: string, kind: RowKind, body: RowBody): Row {
 }
 
 /** Rewrite an existing row's body (e.g. streaming text, card status). */
-export function updateRow(botId: string, seq: number, body: RowBody): Row | null {
+export function updateRow(botId: string, seq: number, rawBody: RowBody): Row | null {
+  const body = clean(rawBody);
   const tx = db.transaction(() => {
     const b = db.prepare('SELECT user_id, generation FROM bots WHERE id=?').get(botId) as any;
     const existing = db.prepare('SELECT * FROM rows WHERE bot_id=? AND generation=? AND seq=?').get(botId, b.generation, seq) as any;
