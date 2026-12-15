@@ -74,7 +74,7 @@ export const BRIDGE = `
   addEventListener('load', function(){ size(); if (window.ResizeObserver) new ResizeObserver(size).observe(document.documentElement); });
 })();`;
 
-const BASE_STYLE = 'html{color-scheme:light dark}body{margin:0;font:14px/1.5 system-ui,sans-serif}';
+const BASE_STYLE = 'html{color-scheme:light dark}body{margin:0;padding:12px;font:14px/1.5 system-ui,sans-serif}';
 
 function shell(inner: string, head = ''): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${BASE_STYLE}</style><script>${BRIDGE}</script>${head}</head><body>${inner}</body></html>`;
@@ -119,9 +119,12 @@ export async function frameHtml(kind: DocKind, body: string, lang: string | null
     case 'react': {
       const c = await compileReact(body);
       if ('error' in c) return failure('This component does not compile', c.error);
-      // the component is the default export, or a function called App
-      const run = `${c.js};(function(){var C=(window.__art&&(window.__art.default||window.__art.App))||window.App;var r=document.getElementById("root");if(!C){r.textContent="Export a component as default (export default function App() {...}).";return}ReactDOM.createRoot(r).render(React.createElement(C))})();`;
-      return shell('<div id="root"></div>', `<script src="/api/docs-runtime/react.js"></script><script>addEventListener("DOMContentLoaded",function(){try{${run.replace(/<\/script/gi, '<\\/script')}}catch(e){document.getElementById("root").textContent=String(e&&e.message||e)}})</script>`);
+      // the component is the default export, or a function called App; the compiled code runs at the top level of its own
+      // script (so `__art` is a global), and a second script mounts it when the page is ready
+      const guard = 'addEventListener("error",function(e){var r=document.getElementById("root");if(r)r.textContent=String(e.message||e)});';
+      const mount = 'addEventListener("DOMContentLoaded",function(){var C=(window.__art&&(window.__art.default||window.__art.App))||window.App;var r=document.getElementById("root");if(!C){r.textContent="Export a component as default (export default function App() {...}).";return}try{ReactDOM.createRoot(r).render(React.createElement(C))}catch(e){r.textContent=String(e&&e.message||e)}});';
+      const safe = (t: string) => t.replace(/<\/script/gi, '<\\/script');
+      return shell('<div id="root"></div>', `<script src="/api/docs-runtime/react.js"></script><script>${guard}</script><script>${safe(c.js)}</script><script>${mount}</script>`);
     }
     default:
       return shell(`<pre style="margin:0;padding:12px;white-space:pre-wrap;word-break:break-word" data-lang="${esc(lang ?? '')}">${esc(body)}</pre>`);
