@@ -14,7 +14,7 @@ the app (server/src/engine.ts) are dressed by this one file, so the two can neve
 
 Settings (RULES/07), each with one documented default:
   YMIR_HOME, YMIR_HOST, YMIR_RUNTIME_DIR, BILSKIRNIR_MCP_GATEWAY, BILSKIRNIR_SESSION_HOOK — as in setup.sh.
-Names are read from the home (hodd/identity/seats.yaml, operator.yaml); nothing is hard-coded but Vár,
+Names are read from the home's identity files (the seats roster and the operator file); nothing is hard-coded but Vár,
 Ymir's own assistant, shipped with the app (RULES/44).
 """
 import argparse, json, os, socket, sys
