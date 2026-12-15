@@ -1,3 +1,4 @@
+import { WAKING_NOTE } from '../voice/connect-wait';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BotAvatarFor } from '../avatar/BotAvatar';
 import { botVars } from '../lib/colors';
@@ -69,7 +70,7 @@ export function VoiceCallBar() {
 
   const working = v.working.length > 0;
   const status =
-    v.status === 'connecting' ? 'Connecting…'
+    v.status === 'connecting' ? (v.waking ? WAKING_NOTE : 'Connecting…')
     : v.status === 'error' ? v.error ?? 'Call ended'
     : v.speaking ? 'Speaking'
     : v.listening ? 'Listening'

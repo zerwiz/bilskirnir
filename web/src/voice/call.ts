@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { Row } from '@shared/types';
 import { sortedRows, useStore } from '../store';
 import { voiceApi, type VoiceSession } from './api';
+import { CONNECT_WAIT_MS, WAKING_NOTE_AFTER_MS } from './connect-wait';
 import { MicCapture, PcmPlayer, base64ToPcm, createAudioContext, micErrorMessage, openMic, pcmToBase64 } from './audio';
 
 export interface Caption { id: string; role: 'user' | 'assistant'; text: string; final: boolean }
@@ -18,6 +19,8 @@ interface VoiceState {
   muted: boolean;
   /** paused: she neither hears nor speaks until resumed — the call and her work go on (2026-11-22) */
   paused: boolean;
+  /** Connecting has taken long enough that the house voice is probably waking from sleep. */
+  waking: boolean;
   /** Bot audio is playing. */
   speaking: boolean;
   /** Server VAD hears the user. */
@@ -32,7 +35,7 @@ interface VoiceState {
 }
 
 export const useVoice = create<VoiceState>(() => ({
-  status: 'idle', botId: null, callId: null, muted: false, paused: false, speaking: false, listening: false, thinking: false,
+  status: 'idle', botId: null, callId: null, muted: false, paused: false, waking: false, speaking: false, listening: false, thinking: false,
   working: [], captions: [], error: null, startedAt: null,
 }));
 
@@ -87,6 +90,7 @@ class VoiceCall {
   private unsubStore: (() => void) | null = null;
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
+  private wakingTimer: ReturnType<typeof setTimeout> | null = null;
   private onUnload = () => { if (this.sess && !this.ended) voiceApi.endBeacon(this.botId, this.sess.callId, this.transcript()); };
 
   constructor(readonly botId: string) {
@@ -100,7 +104,7 @@ class VoiceCall {
   micLevel() { return useVoice.getState().muted ? 0 : this.mic?.level ?? 0; }
 
   async start() {
-    setV({ status: 'connecting', botId: this.botId, callId: null, muted: false, paused: false, speaking: false, listening: false, thinking: false, working: [], captions: [], error: null, startedAt: null });
+    setV({ status: 'connecting', botId: this.botId, callId: null, muted: false, paused: false, waking: false, speaking: false, listening: false, thinking: false, working: [], captions: [], error: null, startedAt: null });
     window.addEventListener('pagehide', this.onUnload);
     let stream: MediaStream;
     try {
@@ -132,7 +136,8 @@ class VoiceCall {
       ? new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${sess.websocketUrl}`)
       : new WebSocket(sess.websocketUrl, [`xai-client-secret.${sess.clientSecret}`]);
     this.ws = ws;
-    this.connectTimer = setTimeout(() => { if (!this.ready) this.end('Couldn’t connect the call'); }, 15000);
+    this.wakingTimer = setTimeout(() => { if (!this.ready && !this.ended) setV({ waking: true }); }, WAKING_NOTE_AFTER_MS);
+    this.connectTimer = setTimeout(() => { if (!this.ready) this.end('Couldn’t connect the call'); }, CONNECT_WAIT_MS);
     ws.onopen = () => this.send({ type: 'session.update', session: sess.session });
     ws.onmessage = (m) => {
       if (typeof m.data !== 'string') return;
@@ -203,7 +208,8 @@ class VoiceCall {
         if (!this.ready) {
           this.ready = true;
           if (this.connectTimer) clearTimeout(this.connectTimer);
-          setV({ status: 'live', startedAt: Date.now() });
+          if (this.wakingTimer) clearTimeout(this.wakingTimer);
+          setV({ status: 'live', waking: false, startedAt: Date.now() });
           this.watchTranscript();
           this.send({ type: 'response.create' }); // the bot greets first
         }
@@ -472,6 +478,7 @@ class VoiceCall {
     this.ended = true;
     window.removeEventListener('pagehide', this.onUnload);
     if (this.connectTimer) clearTimeout(this.connectTimer);
+    if (this.wakingTimer) clearTimeout(this.wakingTimer);
     if (this.checkTimer) clearTimeout(this.checkTimer);
     this.unsubStore?.();
     try { this.ws?.close(1000, 'call ended'); } catch { /* ignore */ }
@@ -482,10 +489,10 @@ class VoiceCall {
     if (this.sess) void voiceApi.end(this.botId, this.sess.callId, transcript, error).catch((e) => console.warn('[voice] end failed', e));
     if (current === this) current = null;
     if (error) {
-      setV({ status: 'error', error, speaking: false, listening: false, thinking: false, working: [] });
+      setV({ status: 'error', error, waking: false, speaking: false, listening: false, thinking: false, working: [] });
       setTimeout(() => { if (useVoice.getState().status === 'error' && !current) setV({ status: 'idle', botId: null, error: null }); }, 6000);
     } else {
-      setV({ status: 'idle', botId: null, callId: null, speaking: false, listening: false, thinking: false, working: [], startedAt: null });
+      setV({ status: 'idle', botId: null, callId: null, waking: false, speaking: false, listening: false, thinking: false, working: [], startedAt: null });
     }
   }
 }
