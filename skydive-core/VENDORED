@@ -4,6 +4,7 @@
 # walls, the yes and the stop are the same as Rödd's Skydive. Never edit a copy: change it in Rödd, then
 #   scripts/skydive-core-sync.sh seat <a Rödd checkout>
 # 'scripts/skydive-core-sync.sh --check' (the tests) fails when a copy differs from its recorded hash.
+local_edit: PROTOCOL.md carries the operator role in two change-log lines where Rödd names the operator (public-repo guard). Fix it in Rödd, then seat again.
 rodd_ref: 6714bc6d60fb0139a8152ba02393fc5272e9caa9
 files:
   821bc0192d20009df0d063b0bd1a2b156407f4707d57235bef634c11ab1ebe8d actions.mjs
@@ -14,4 +15,4 @@ files:
   9253c913a29b43ec87ed08db7fda446018b7622e81405fd2eebc000384086d6f tools.mjs
   1a22f43e988d30495443a55e9aeba655125c6be9bf38b7b1b578e5164edd50ed wake.mjs
   e9486fedcaa5ba1eca1f22a76ba938454c25ede7d2ea186c87ef2d958f763367 walls.mjs
-  b816561bdc3ceb706df774659ff61a297e6142e2668e3c34721082db011a4abf PROTOCOL.md
+  45b88ee7fd32a3f7b64cf55e958c6b373aac032b31bbef361b0f09eac47d6876 PROTOCOL.md
