@@ -61,7 +61,7 @@ export function DetailsPanel() {
   const [hideSuggested, setHideSuggested] = useState(() => { try { return localStorage.getItem('grokbot.hideSuggested') === '1'; } catch { return false; } });
   if (!bot) return null;
 
-  const openComputer = (mode: ScreenMode) => set({ viewerOpen: true, viewerMode: mode, viewerHint: null });
+  const openComputer = (mode: ScreenMode, full = false) => set({ viewerOpen: true, viewerMode: mode, viewerHint: null, viewerFull: full });
   // a tap that fails says why, never only closes its window (brief item 4): Slack comes through Composio, which needs its key
   const addSlack = async () => {
     setSlackSaid(null);

@@ -310,6 +310,8 @@ export type ServerEvent =
   | { type: 'tasks'; botId: string }
   /** The agent's hands saw something new (a browser page, a screen): the Preview tab reloads. */
   | { type: 'hands'; botId: string }
+  /** Vár's computer use: whether it is on, busy, waiting for a yes, and what it is drawing. */
+  | { type: 'skydive'; botId: string; on: boolean; busy: boolean; asking: boolean; ask: string; marks: unknown[] }
   | { type: 'memories'; botId: string }
   | { type: 'connections' }
   /** A document or artifact changed (plan 452): created, edited, undone, saved, renamed or closed. */

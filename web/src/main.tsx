@@ -10,6 +10,7 @@ import './styles/cards.css';
 import './styles/details.css';
 import './styles/modals.css';
 import './styles/viewer.css';
+import './styles/computer.css';
 import './styles/voice.css';
 import './styles/visual.css';
 import './styles/draft.css';

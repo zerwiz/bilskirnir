@@ -1,0 +1,17 @@
+# VENDORED — Rödd's computer-use core in this repository, byte for byte.
+#
+# Rödd owns these files (skydive/core/ in zerwiz/rodd). Vár drives the shared computer through them, so the
+# walls, the yes and the stop are the same as Rödd's Skydive. Never edit a copy: change it in Rödd, then
+#   scripts/skydive-core-sync.sh seat <a Rödd checkout>
+# 'scripts/skydive-core-sync.sh --check' (the tests) fails when a copy differs from its recorded hash.
+rodd_ref: 6714bc6d60fb0139a8152ba02393fc5272e9caa9
+files:
+  821bc0192d20009df0d063b0bd1a2b156407f4707d57235bef634c11ab1ebe8d actions.mjs
+  99968188ff1123fa020b02f23dff446922136aa6ad5f4109ccc9ce2284aaa6a5 act.mjs
+  b7de3ada35751a51e9aa2379b7e4670da6d17b0e42e897beac8c01abc720bf90 model.mjs
+  17b7352fc99c2322bf4c7ba52a802e18ad86c1956a23c2fbd5b61e4ae2060b1b protocol.mjs
+  f50559185cd6e0c129368f0ff97aeaf9735ea1824ad29d62de0aeef5b01d401a session.mjs
+  9253c913a29b43ec87ed08db7fda446018b7622e81405fd2eebc000384086d6f tools.mjs
+  1a22f43e988d30495443a55e9aeba655125c6be9bf38b7b1b578e5164edd50ed wake.mjs
+  e9486fedcaa5ba1eca1f22a76ba938454c25ede7d2ea186c87ef2d958f763367 walls.mjs
+  b816561bdc3ceb706df774659ff61a297e6142e2668e3c34721082db011a4abf PROTOCOL.md

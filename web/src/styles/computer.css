@@ -1,0 +1,153 @@
+/* The large computer view and the screen's controls (2026-12-15): a real page, full screen, Take control, the keyboard and what Vár draws.
+   Loaded after viewer.css, which holds the frame itself. The view is always dark, so its palette is its own. */
+:root {
+  --cv-000000: #000000; /* style-guard: allow the computer view's own dark palette */
+  --cv-00000080: #00000080; /* style-guard: allow the computer view's own dark palette */
+  --cv-0b0b0c: #0b0b0c; /* style-guard: allow the computer view's own dark palette */
+  --cv-141414: #141414; /* style-guard: allow the computer view's own dark palette */
+  --cv-1a1400: #1a1400; /* style-guard: allow the computer view's own dark palette */
+  --cv-1c1c1e: #1c1c1e; /* style-guard: allow the computer view's own dark palette */
+  --cv-1c1c1eeb: #1c1c1eeb; /* style-guard: allow the computer view's own dark palette */
+  --cv-2b2100f2: #2b2100f2; /* style-guard: allow the computer view's own dark palette */
+  --cv-3a3a3e: #3a3a3e; /* style-guard: allow the computer view's own dark palette */
+  --cv-3ecf8e33: #3ecf8e33; /* style-guard: allow the computer view's own dark palette */
+  --cv-c8f5dc: #c8f5dc; /* style-guard: allow the computer view's own dark palette */
+  --cv-ff7a7a33: #ff7a7a33; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffc53d: #ffc53d; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffc53d1f: #ffc53d1f; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffc850: #ffc850; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffc85033: #ffc85033; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffc85066: #ffc85066; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffd0d0: #ffd0d0; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffe9a8: #ffe9a8; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff: #ffffff; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff1a: #ffffff1a; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff1f: #ffffff1f; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff2e: #ffffff2e; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff33: #ffffff33; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff38: #ffffff38; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffff99: #ffffff99; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffffb3: #ffffffb3; /* style-guard: allow the computer view's own dark palette */
+  --cv-ffffffe6: #ffffffe6; /* style-guard: allow the computer view's own dark palette */
+}
+
+.screen--stage { --chin-h: 52px; }
+/* ---------- the large computer view: a real page, never a card over the chat ---------- */
+.viewer {
+  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: stretch; color: var(--cv-ffffff);
+  height: 100vh; height: 100dvh; background: var(--cv-0b0b0c); overflow: hidden; overscroll-behavior: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.viewer__top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; width: 100%; min-height: 56px; padding: 8px 12px; flex-shrink: 0; }
+.viewer__title { display: flex; align-items: center; gap: 10px; flex: 1 1 140px; min-width: 0; font-size: 0.875rem; font-weight: 500; line-height: 20px; }
+.viewer__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer__status { font-weight: 400; color: var(--cv-ffffff99); font-size: 0.8125rem; white-space: nowrap; }
+.viewer__close { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: var(--cv-ffffff1a); }
+.viewer__close:hover { background: var(--cv-ffffff2e); }
+.viewer__full { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--cv-ffffff1a); color: var(--cv-ffffff); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.viewer__full:hover { background: var(--cv-ffffff2e); }
+.viewer__top .viewer__voice, .viewer__top .viewer__voice-group { margin: 0; }
+.viewer__top .viewer__voice { min-height: 40px; }
+.viewer__voice-group { flex-wrap: wrap; gap: 6px 8px; }
+.viewer__voice-state { min-width: 0; text-align: left; }
+.viewer__stage { position: relative; flex: 1 1 0; min-height: 0; width: 100%; padding: 0 12px 12px; display: flex; align-items: center; justify-content: center; }
+/* No scale in this entrance: noVNC fits the picture to the frame's on-screen size when it connects, so a
+   scaled frame would leave the picture slightly too small until the next resize. */
+.viewer__stage .screen__body { animation: rise 200ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .viewer__stage .screen__body { animation: none; } }
+
+/* narrow screens: the header takes two rows (the way out and the name, then the voice) and the screen the rest */
+@media (max-width: 640px) {
+  .viewer__status { display: none; }
+  .viewer__voice-group, .viewer__top > .viewer__voice { flex: 1 1 100%; }
+  .viewer__voice-state { flex: 1 1 auto; }
+  .viewer__stage { padding: 0 8px 8px; }
+  .screen--stage .screen__body { border-radius: 14px; }
+}
+
+/* full screen: no header, the screen takes the whole phone, and one small bar floats over it */
+.viewer.is-full .viewer__top { display: none; }
+.viewer.is-full .viewer__stage { padding: 0; }
+.viewer.is-full .screen--stage .screen__body { border-radius: 0; box-shadow: none; }
+.viewer.is-full .screen__chin {
+  position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 16px); height: 48px; padding: 0 6px 0 14px; gap: 8px; z-index: 5;
+  border-radius: 999px; background: var(--cv-1c1c1eeb); color: var(--cv-ffffff); box-shadow: 0 8px 28px var(--cv-00000080), inset 0 0 0 0.5px var(--cv-ffffff2e);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: none;
+}
+.viewer.is-full .screen__chin.is-driving { box-shadow: 0 8px 28px var(--cv-00000080), inset 0 0 0 2px var(--bot-action); }
+.viewer.is-full .screen__chin-text { display: none; }
+.viewer.is-full .screen__handback, .viewer.is-full .screen__takeover { height: 38px; }
+
+/* the chin: who has control, the keyboard, full screen, and the way to take it or hand it back */
+.screen--stage .screen__chin { background: var(--cv-1c1c1e); color: var(--cv-ffffff); min-height: var(--chin-h); height: auto; flex-wrap: nowrap; padding: 6px 8px 6px 14px; }
+.screen--stage .screen__chin.is-driving { background: var(--bot-action); color: var(--bot-on-action); }
+.screen__ping.is-calm { opacity: 0.45; }
+.screen__ping.is-calm::after { display: none; }
+.screen__chin-icon { width: 40px; height: 40px; flex-shrink: 0; }
+.screen__kbd-btn.is-on { background: color-mix(in srgb, currentColor 22%, transparent); }
+.screen__chin-btn, .screen__takeover {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; flex-shrink: 0;
+  background: var(--cv-ffffff1f); color: inherit; font-size: 0.8125rem; font-weight: 500; line-height: 18px; white-space: nowrap;
+}
+.screen__chin-btn:hover, .screen__takeover:hover { background: var(--cv-ffffff33); }
+.screen__chin-btn[aria-pressed="true"] { background: var(--cv-ffc85033); box-shadow: inset 0 0 0 1px var(--cv-ffc850); }
+.screen__chin-btn.is-start { background: var(--cv-3ecf8e33); color: var(--cv-c8f5dc); }
+.screen__chin-btn.is-stop { background: var(--cv-ff7a7a33); color: var(--cv-ffd0d0); }
+.screen__chin-btn:disabled { opacity: 0.5; }
+.screen__takeover { background: var(--cv-ffffff); color: var(--cv-141414); font-weight: 600; }
+.screen__takeover:hover { background: var(--cv-ffffffe6); }
+.screen__voice-state { font-size: 0.75rem; color: var(--cv-ffffffb3); white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.screen__chin-actions { gap: 6px; }
+.screen__handback { height: 36px; }
+
+/* the extra keys a phone keyboard lacks, above the chin while it is open */
+.screen__keys { position: absolute; left: 8px; right: 8px; bottom: calc(var(--chin-h) + 8px); z-index: 4; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.viewer.is-full .screen__keys { position: fixed; bottom: calc(68px + env(safe-area-inset-bottom)); }
+.screen__key { min-width: 44px; height: 38px; padding: 0 12px; border-radius: 10px; background: var(--cv-1c1c1eeb); color: var(--cv-ffffff); font-size: 0.875rem; font-weight: 500; box-shadow: inset 0 0 0 0.5px var(--cv-ffffff38); }
+.screen__key:active { background: var(--cv-3a3a3e); }
+
+/* Vár asks before a step that sends, deletes, pays, reaches outside or runs in a terminal */
+.screen__ask {
+  position: absolute; left: 8px; right: 8px; bottom: calc(var(--chin-h) + 8px); z-index: 6; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  padding: 10px 12px; border-radius: 14px; background: var(--cv-2b2100f2); color: var(--cv-ffe9a8); box-shadow: 0 8px 28px var(--cv-00000080), inset 0 0 0 1px var(--cv-ffc85066);
+}
+.viewer.is-full .screen__ask { position: fixed; bottom: calc(68px + env(safe-area-inset-bottom)); left: 8px; right: 8px; }
+.screen__ask-text { flex: 1 1 180px; font-size: 0.875rem; line-height: 20px; font-weight: 500; }
+.screen__ask-actions { display: flex; gap: 8px; }
+.screen__ask-yes, .screen__ask-no { height: 44px; padding: 0 16px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; }
+.screen__ask-yes { background: var(--cv-ffc850); color: var(--cv-1a1400); }
+.screen__ask-no { background: var(--cv-ffffff1f); color: var(--cv-ffffff); }
+
+/* what Vár draws on her screen takes no clicks */
+.screen__marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.screen__mark-box { fill: var(--cv-ffc53d1f); stroke: var(--cv-ffc53d); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.screen__mark-line { stroke: var(--cv-ffc53d); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.screen__mark-text { fill: var(--cv-ffffff); font-size: 1.625rem; font-weight: 600; paint-order: stroke; stroke: var(--cv-000000); stroke-width: 6px; stroke-linejoin: round; }
+
+/* Take control: touches belong to the remote screen, so the page must not scroll or zoom under a finger */
+.screen.is-driving .screen__view, .screen.is-driving .screen__canvas, .screen.is-driving .screen__canvas canvas { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.screen__capture { position: fixed; left: 0; bottom: 0; width: 2px; height: 2px; padding: 0; border: 0; resize: none; opacity: 0; pointer-events: none; font-size: 1rem; background: transparent; color: transparent; caret-color: transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen__sweep, .screen__ping::after { display: none; }
+}
+
+.screen__mark-head { fill: var(--cv-ffc53d); }
+
+/* the report button floats at the right edge of every page; over the computer view it would sit on the screen */
+body:has(.viewer) .rp-float { display: none; }
+
+/* the picture stays where it is while the phone keyboard comes and goes; the bar floats above the keyboard instead */
+.viewer__stage { align-items: flex-start; }
+.screen--stage { align-items: flex-start; }
+.screen.has-kbd .screen__chin, .viewer.is-full .screen__chin {
+  position: fixed; left: 50%; bottom: calc(10px + var(--kbd-lift, 0px)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 16px); height: 48px; padding: 0 6px 0 14px; gap: 8px; z-index: 5;
+  border-radius: 999px; background: var(--cv-1c1c1eeb); color: var(--cv-ffffff);
+  box-shadow: 0 8px 28px var(--cv-00000080);
+}
+.screen.has-kbd .screen__chin-text { display: none; }
+.screen.has-kbd .screen__keys { position: fixed; bottom: calc(68px + var(--kbd-lift, 0px)); }
+.screen.has-kbd .screen__ask, .viewer.is-full .screen__ask { position: fixed; bottom: calc(68px + var(--kbd-lift, 0px)); }
+.viewer.is-full .screen__chin { bottom: calc(10px + env(safe-area-inset-bottom) + var(--kbd-lift, 0px)); }

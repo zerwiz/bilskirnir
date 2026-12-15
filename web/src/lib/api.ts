@@ -1,3 +1,4 @@
+import type { SkydiveView } from '../store';
 import type { Bot, ComputerState, LiveState, Routine, Row, Toolkit, User } from '@shared/types';
 
 export class ApiError extends Error {
@@ -54,6 +55,9 @@ export const api = {
   setRoutine: (rid: string, enabled: boolean) => req<{ routine: Routine }>('PATCH', `/routines/${rid}`, { enabled }),
 
   computer: () => req<{ computer: ComputerState }>('GET', '/computer'),
+  skydiveAnswer: (botId: string, yes: boolean) => req<{ output: string }>('POST', `/bots/${botId}/skydive/answer`, { yes }),
+  skydiveStop: (botId: string) => req<SkydiveView>('POST', `/bots/${botId}/skydive/stop`),
+  screenEditable: (botId: string) => req<{ editable: boolean }>('GET', `/bots/${botId}/screen/editable`),
   ensureComputer: () => req<{ computer: ComputerState }>('POST', '/computer/ensure'),
 
   apps: (search = '', category = '') => req<AppsResponse>('GET', `/apps?search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`),
