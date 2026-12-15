@@ -73,7 +73,7 @@ command -v node >/dev/null || fail "tools" "node is missing"
 
 # 1. the hall, on fenced ground
 mkdir -p "$TMPD/engines" "$TMPD/ymirhome" "$TMPD/runtime" "$TMPD/hermes"
-( cd "$ROOT/server" && env -i PATH="$PATH" HOME="$TMPD" PORT="$PORT" HOST=127.0.0.1 SESSION_SECRET=gate-secret LOCAL_OPERATOR=operator@example.test \
+( cd "$ROOT/server" && exec env -i PATH="$PATH" HOME="$TMPD" PORT="$PORT" HOST=127.0.0.1 SESSION_SECRET=gate-secret LOCAL_OPERATOR=operator@example.test \
     DB_PATH="$TMPD/hall.db" ENGINES_DIR="$TMPD/engines" ENGINE_PORT_BASE=39100 HERMES_BIN=/bin/false HERMES_URL=http://127.0.0.1:9 HERMES_HOME_PRIMARY="$TMPD/hermes" \
     YMIR_HOME="$TMPD/ymirhome" YMIR_RUNTIME_DIR="$TMPD/runtime" BILSKIRNIR_DESK=orgo GROKBOT_NO_SCHEDULER=1 BILSKIRNIR_BELL=0 \
     node --import tsx src/index.ts > "$TMPD/hall.log" 2>&1 ) &
