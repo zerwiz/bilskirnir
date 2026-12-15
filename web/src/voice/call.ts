@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { Row } from '@shared/types';
 import { sortedRows, useStore } from '../store';
 import { voiceApi, type VoiceSession } from './api';
+import { heard as heardDocs } from '../docs/voice-commands';
 import { stripControlMarkup } from '@shared/lib/markup';
 import { CONNECT_WAIT_MS, WAKING_NOTE_AFTER_MS } from './connect-wait';
 import { MicCapture, PcmPlayer, base64ToPcm, createAudioContext, micErrorMessage, openMic, pcmToBase64 } from './audio';
@@ -341,6 +342,7 @@ class VoiceCall {
     const t = text.trim();
     if (!t || this.posted.has(id) || !this.sess) return;
     this.posted.add(id);
+    if (role === 'user') heardDocs(t);
     voiceApi.line(this.botId, this.sess.callId, role, t).catch(() => this.posted.delete(id));
   }
 

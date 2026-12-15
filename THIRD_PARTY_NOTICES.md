@@ -107,3 +107,15 @@ mark's bronze on stone when drawn; the files themselves are unchanged.
 | Frigg | sewing-needle | Lorc |
 | Andhrímnir | cauldron | Lorc |
 | Vár | flowers | Lorc |
+
+## Artifact runtimes (plan 452)
+
+The Docs panel draws artifacts in a locked frame that can reach nothing outside the hall, so the libraries an artifact
+may use are served by the hall itself. All three are MIT-licensed; each package carries its own licence file.
+
+- [React](https://react.dev) and React DOM 18.3.1 (`react`, `react-dom`): the React artifact runtime.
+- [Mermaid](https://mermaid.js.org) 11 (`mermaid`): the diagram renderer.
+- [esbuild](https://esbuild.github.io) 0.23.1 (`esbuild`): compiles a React artifact's JSX on the server.
+
+The design was studied from public descriptions of Claude's artifacts and one open-source rebuild (MIT); no code was
+taken from either.
