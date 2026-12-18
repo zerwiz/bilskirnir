@@ -70,7 +70,10 @@ fail=0
 # made in the app is dressed by the same file). It reads the names from the home (RULES/44).
 read_names() { python3 "$APP/house/house.py" names; }
 IFS=$'\t' read -r NAME ROLE HOUSE FLEET OPERATOR < <(read_names) || { say "cannot read the home at $YMIR_HOME"; exit 1; }
-SLUG="$(printf '%s' "$NAME" | iconv -f utf-8 -t ascii//TRANSLIT 2>/dev/null | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')"
+# The locale decides how iconv transliterates a name (Vár -> Var in UTF-8, V?r -> v-r in C), and a
+# service or ssh runs setup.sh with no LANG: the agent home's slug then changed with the caller and
+# the engine (and its port) differed from the desktop's. Ask for UTF-8 for this one call.
+SLUG="$(printf '%s' "$NAME" | LC_ALL=C.UTF-8 iconv -f utf-8 -t ascii//TRANSLIT 2>/dev/null | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/-*$//')"
 [ -n "$SLUG" ] || SLUG=first-agent
 # legacy-id: the assistant was shipped as Nanna; an install that already has her engine home keeps that folder (her memory
 # lives there). Only the shown name changed (Vár), never the path.
