@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only (the APK test environment, scripts/apk-gate.sh): the gate's hall runs on this machine's loopback
+  over plain http, reached through `adb reverse`. The release manifest still says usesCleartextTraffic="false" and
+  names no exception; nothing here ships.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:networkSecurityConfig="@xml/network_security_config_debug"
+        tools:replace="android:usesCleartextTraffic"
+        android:usesCleartextTraffic="true" />
+</manifest>

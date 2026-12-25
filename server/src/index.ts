@@ -29,6 +29,7 @@ import { conversationsApi } from './routes-conversations.js';
 import { libraryApi } from './routes-library.js';
 import { planeApi } from './routes-plane.js';
 import { handsApi } from './routes-hands.js';
+import { docsApi, docsRuntimeApi } from './routes-docs.js';
 import { enqueue, expireStaleApprovals } from './agent/loop.js';
 import { desSelfTest } from './lib/des.js';
 import { configApi } from './routes-config.js';
@@ -63,6 +64,8 @@ app.route('/api/conversations', conversationsApi);
 app.route('/api/library', libraryApi);
 app.route('/api/plane', planeApi);
 app.route('/api/hands', handsApi);
+app.route('/api/docs-runtime', docsRuntimeApi);
+app.route('/api/docs', docsApi);
 app.route('/api', api);
 app.route('/api', configApi);
 

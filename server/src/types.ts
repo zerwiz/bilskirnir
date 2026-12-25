@@ -312,4 +312,6 @@ export type ServerEvent =
   | { type: 'hands'; botId: string }
   | { type: 'memories'; botId: string }
   | { type: 'connections' }
+  /** A document or artifact changed (plan 452): created, edited, undone, saved, renamed or closed. */
+  | { type: 'doc'; action: 'created' | 'edited' | 'undone' | 'saved' | 'renamed' | 'closed'; id: string; head?: number; from?: number; removed?: number; inserted?: number; note?: string; by?: string; title?: string; kind?: string; path?: string }
   | { type: 'ping' };

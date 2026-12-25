@@ -63,6 +63,8 @@ export function start(env: Record<string, string>): { child: ChildProcess; said:
 
 export interface Hall {
   url: string; dir: string; said: () => string; stop: () => Promise<void>;
+  /** The signed-in operator's session cookie, for a test that must send a request `call` would not (another content type, a stream). */
+  cookie: string;
   /** A request as the signed-in operator. */
   call: (method: string, path: string, body?: unknown) => Promise<{ status: number; body: any; text: string; headers: Headers }>;
 }
@@ -89,5 +91,5 @@ export async function raise(extra: Record<string, string> = {}, dir = ground()):
     try { json = JSON.parse(text); } catch { /* not json */ }
     return { status: r.status, body: json, text, headers: r.headers };
   };
-  return { url, dir, said, stop, call };
+  return { url, dir, said, stop, call, cookie };
 }

@@ -11,6 +11,7 @@ import { Menu } from './Menu';
 import { Transcript } from './Transcript';
 import { VoiceCallBar } from './VoiceCallBar';
 import { RoomsButton } from './Sidebar';
+import { useDocs } from '../docs/docsStore';
 
 /** The conversation's messages as plain text (who, then what), copied to the clipboard; the sentence says what happened. */
 export async function copyChat(bot: Pick<Bot, 'name' | 'label'>, rows: Row[], clip: Pick<Clipboard, 'writeText'> | undefined = navigator.clipboard): Promise<string> {
@@ -37,6 +38,7 @@ export function ChatView() {
   const live = useStore((s) => (bot ? s.live[bot.id] : undefined));
   const detailsOpen = useStore((s) => s.detailsOpen);
   const set = useStore((s) => s.set);
+  const docsOpen = useDocs((s) => s.open);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const rows = useMemo(() => sortedRows(transcript), [transcript]);
@@ -79,6 +81,7 @@ export function ChatView() {
           )}
         </span>
         <div className="chat__header-right">
+          <button type="button" className="docs-open" aria-pressed={docsOpen} onClick={() => useDocs.getState().setOpen(!docsOpen)} title="Open the Docs panel: documents and artifacts you and your agent make together">Docs</button>
           {!detailsOpen && (
             <button type="button" className="icon-btn icon-btn--bordered chat__details-btn" onClick={() => set({ detailsOpen: true })} aria-label="Show details" title="Show details">
               <Icon name="sidebar" opacity={0.66} style={{ transform: 'scaleX(-1)' }} />
