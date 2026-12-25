@@ -45,6 +45,19 @@ const SETTLED = /~~|(\*\*|—\s*)(answered|decided|resolved|closed|done)\b/i;
 
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 const rel = (file: string) => path.relative(ymirHome(), file);
+/**
+ * A home path spelled as the home's git tracks it. The home may reach a shelf through a symlink (`hodd -> private-hodd`
+ * since the 2026-12-17 re-layout), and `git add` refuses a path beyond a symbolic link, so every path handed to the
+ * home door is resolved through its real directory first. A path that cannot be resolved keeps its own spelling.
+ */
+export function tracked(file: string, home = ymirHome()): string {
+  const abs = path.resolve(home, file);
+  try {
+    const out = path.relative(fs.realpathSync(home), path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs)));
+    if (out && !out.startsWith('..') && !path.isAbsolute(out)) return out;
+  } catch { /* a missing directory: nothing to resolve */ }
+  return file;
+}
 const plain = (s: string) => s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
 const short = (s: string) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 8);
 
@@ -339,7 +352,7 @@ async function answerNow(id: string, given: string): Promise<Answered> {
   const begun = await sync(['begin']);
   if (begun && !begun.ok) throw new CallError(`The home could not be brought up to date, so nothing was written: ${begun.note}`, 502);
   call = find(); // the pull may have changed it
-  const written = writeBack(call, answer, day);
+  const written = writeBack(call, answer, day).map((file) => tracked(file));
   const shipped = begun ? await sync(['ship', `calls: ${call.id} answered from Bilskirnir`, ...written]) : null;
   return {
     id, answer, written,
