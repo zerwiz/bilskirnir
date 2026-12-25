@@ -1,5 +1,6 @@
 import type { ServerEvent } from '@shared/types';
 import { useStore } from '../store';
+import { useDocs } from '../docs/docsStore';
 
 /**
  * One EventSource for the whole app. EventSource retries on its own, but a server restart
@@ -16,6 +17,7 @@ export function startEvents(): () => void {
     const st = useStore.getState();
     st.loadBots().catch(() => {});
     st.loadComputer().catch(() => {});
+    if (useDocs.getState().open) useDocs.getState().load().catch(() => {});
     if (st.selectedBotId) { st.loadRows(st.selectedBotId).catch(() => {}); st.loadRoutines(st.selectedBotId).catch(() => {}); }
   };
 
@@ -29,7 +31,10 @@ export function startEvents(): () => void {
       everConnected = true;
     };
     es.onmessage = (m) => {
-      try { useStore.getState().handleEvent(JSON.parse(m.data) as ServerEvent); } catch (e) { console.warn('bad event', e); }
+      try {
+        const ev = JSON.parse(m.data) as ServerEvent;
+        if (ev.type === 'doc') void useDocs.getState().event(ev); else useStore.getState().handleEvent(ev);
+      } catch (e) { console.warn('bad event', e); }
     };
     es.onerror = () => {
       useStore.getState().set({ sseConnected: false });

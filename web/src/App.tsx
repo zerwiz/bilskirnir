@@ -23,6 +23,8 @@ import { DoorsView } from './components/config/DoorsView';
 import { useConfigUI } from './configStore';
 import { LibraryView } from './components/library/LibraryView';
 import { RoomsView, ThreadsView } from './components/plane/PlaneViews';
+import { DocsPanel } from './docs/DocsPanel';
+import { useDocs } from './docs/docsStore';
 
 function Shell() {
   const detailsOpen = useStore((s) => s.detailsOpen);
@@ -32,7 +34,10 @@ function Shell() {
   const drawerOpen = useStore((s) => s.drawerOpen);
   const hasBot = useStore((s) => !!s.selectedBotId);
   const view = useConfigUI((s) => s.view);
-  const showDetails = detailsOpen && hasBot && view === 'chat';
+  const docsOpen = useDocs((s) => s.open);
+  const docsOpenNow = useDocs((s) => s.open);
+  // the Docs panel takes the details' place beside the chat; closing it brings them back
+  const showDetails = detailsOpen && hasBot && view === 'chat' && !docsOpenNow;
 
   useEffect(() => {
     const st = useStore.getState();
@@ -72,9 +77,10 @@ function Shell() {
   }, []);
 
   return (
-    <div className={`app${collapsed ? ' is-sidebar-collapsed' : ''}${showDetails ? ' has-details' : ''}${drawerOpen ? ' has-drawer' : ''}`}>
+    <div className={`app${collapsed ? ' is-sidebar-collapsed' : ''}${showDetails ? ' has-details' : ''}${drawerOpen ? ' has-drawer' : ''}${docsOpen && view === 'chat' ? ' has-docs' : ''}`}>
       <Sidebar />
       {view === 'tasks' ? <TasksView /> : view === 'nornir' ? <NornirView /> : view === 'hall' ? <HallView /> : view === 'doors' ? <DoorsView /> : view === 'library' ? <LibraryView /> : view === 'rooms' ? <RoomsView /> : view === 'threads' ? <ThreadsView /> : view === 'fleet' ? <FleetBoardView /> : view === 'meetings' ? <MeetingsView /> : view === 'calls' ? <YourCallsView /> : <ChatView />}
+      {docsOpen && view === 'chat' && <DocsPanel />}
       {/* the veil: only drawn on a narrow screen, behind the drawer or the details; a tap folds them away */}
       <div className="shell-veil" aria-hidden onClick={() => useStore.getState().set(drawerOpen ? { drawerOpen: false } : { detailsOpen: false })} />
       {showDetails && <DetailsPanel />}
